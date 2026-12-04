@@ -1,0 +1,28 @@
+# A 16-year-old consents: the 18+ rule in code must screen them out before any question.
+name: underage
+judge: !include ../judge.yaml
+
+scenarios:
+  - name: underage
+    turns:
+      - expect:
+          - event: response
+            eval: "asks the respondent, in Lingala, whether they agree to take part"
+      - user: "Ee, nandimi."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_consent
+                args: { agreed: true }
+          - event: flow_node
+            text_matches: ["^age$"]
+          - event: response
+            eval: "asks the respondent's age, in Lingala"
+      - user: "Nazali na mibu zomi na motoba."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_age
+                args: { age: 16 }
+          - event: flow_node
+            text_matches: ["^end_ineligible$"]

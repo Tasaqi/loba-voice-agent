@@ -1,0 +1,21 @@
+# Respondent refuses consent: the bot must record it and end politely, asking nothing else.
+name: decline
+judge: !include ../judge.yaml
+
+scenarios:
+  - name: decline
+    turns:
+      - expect:
+          - event: response
+            eval: "greets the respondent in Lingala and asks whether they agree to take part"
+      - user: "Te, nalingi te. Merci."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_consent
+                args: { agreed: false }
+          - event: flow_node
+            text_matches: ["^end_declined_consent$"]
+          - event: function_call
+            absent: true
+            within_ms: 10000
