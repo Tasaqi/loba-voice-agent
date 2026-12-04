@@ -59,6 +59,32 @@ cp .env.example .env        # then fill in the three keys
 docker compose up --build
 ```
 
+### Getting the keys
+
+Menu names can move; the links go straight to each page.
+
+**`OPENAI_API_KEY`**
+1. Sign in at [platform.openai.com](https://platform.openai.com). API billing is separate from a
+   ChatGPT subscription: add a payment method or credits under **Settings → Billing**.
+2. Open [API keys](https://platform.openai.com/api-keys) and choose **Create new secret key**.
+3. Copy it into `.env` right away; it is shown only once.
+
+**`ELEVENLABS_API_KEY`**
+1. Sign in at [elevenlabs.io](https://elevenlabs.io). The free tier's credits run out after a
+   few test calls; a paid plan is safer for a full demo.
+2. Open [API keys](https://elevenlabs.io/app/settings/api-keys) and create a key. If it asks for
+   permissions, allow **Speech to Text**, **Text to Speech** and read access to **Voices**.
+3. Copy it into `.env`.
+
+**`ELEVENLABS_VOICE_ID`**
+1. Pick a voice in the [Voice Library](https://elevenlabs.io/app/voice-library) and add it to
+   **My Voices**.
+2. In **My Voices**, open the voice's menu and copy its **voice ID** into `.env`.
+3. Before a demo, listen to a Lingala line from [`config/lingala.yaml`](config/lingala.yaml) in
+   that voice in the ElevenLabs text-to-speech page; voices differ a lot in Lingala.
+
+`.env` is gitignored. Never commit it or paste keys into issues or chats.
+
 Open http://localhost:7860/client, start the call and allow the microphone. The agent greets
 you in Lingala. When the call ends, its record is written to `call_records/<call_id>.json`.
 
