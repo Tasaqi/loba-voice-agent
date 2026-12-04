@@ -1,20 +1,67 @@
-# Interview configuration (placeholders; filled in when the flow is built).
+# Lingala interview profile. Everything language-specific lives here: adding a language
+# (e.g. Zulu) is a new file like this one, selected with LOBA_PROFILE=config/zulu.yaml.
+#
+# Lingala text drafted by a non-native speaker; French glosses in comments.
+# Needs native-speaker review before real fieldwork.
 
-providers:
-  stt: elevenlabs
-  llm: google
-  tts: elevenlabs
+language: Lingala
 
-voice:
-  voice_id: null
-  language: ln
+# ElevenLabs: Lingala ("ln") is only supported by the eleven_v3 family.
+tts_model: eleven_v3_conversational
+tts_language: ln
 
-turn:
-  vad_stop_secs: null
-  user_idle_timeout_secs: null
+# While the bot is speaking, the caller must say this many words to interrupt it,
+# so backchannels like "ee" or "mm" don't cut the bot off.
+min_words_interrupt: 3
 
-limits:
-  max_retries: null
-  max_follow_ups: null
+# Unclear age answers re-asked this many times before the call ends.
+max_age_retries: 1
+# Follow-up questions allowed per interview question.
+max_follow_ups: 1
 
-questions: []
+role: >-
+  You are Loba, a warm and respectful interviewer running a short research interview
+  about how people feel about vaccines. Your replies are spoken aloud: keep them short,
+  with no lists, emojis or formatting. Always speak Lingala. The respondent may answer
+  in French or mix French and Lingala: understand it and keep replying in Lingala.
+  Stay neutral and curious: never give medical advice, correct the respondent or argue.
+
+text:
+  # Bonjour ! Je m'appelle Loba. Je fais une courte enquête sur ce que les gens pensent
+  # des vaccins. Cela prend environ cinq minutes. Vos réponses restent confidentielles
+  # et vous pouvez arrêter à tout moment. Acceptez-vous de participer ?
+  greeting_consent: >-
+    Mbote! Nkombo na ngai Loba. Nazali kosala ankete mokuse mpo na koyeba makanisi ya
+    bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na
+    sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?
+  # Merci. Quel âge avez-vous ?
+  ask_age: Matondi. Ozali na mibu boni?
+  # D'accord, merci pour votre temps. Au revoir !
+  declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
+  # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !
+  ineligible: >-
+    Matondi mingi. Ankete oyo ezali kaka mpo na bato ya mibu zomi na mwambe to koleka.
+    Tikala malamu!
+  # Nous ne pouvons pas continuer sans connaître votre âge. Merci beaucoup, au revoir !
+  no_age: Tokoki kokoba te soki toyebi mibu na yo te. Matondi mingi, tikala malamu!
+  # Merci beaucoup pour vos réponses ! Votre avis est très important. Au revoir !
+  close: >-
+    Matondi mingi mpo na biyano na yo! Makanisi na yo ezali na ntina mingi. Tikala malamu!
+  # Désolé, un problème technique est survenu. Merci, et au revoir.
+  apology: Bolimbisi, likambo moko ya tekiniki ebimi. Matondi, mpe tikala malamu.
+
+questions:
+  # Quand vous pensez aux vaccins, quelle est la première chose qui vous vient à l'esprit ?
+  - id: first_thought
+    text: Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?
+  # Faites-vous confiance aux vaccins donnés à l'hôpital ou au centre de santé ? Pourquoi ?
+  - id: trust
+    text: Ozali kotyela mangwele oyo bapesaka na lopitalo motema? Mpo na nini?
+  # Avez-vous des inquiétudes ou des questions sur les vaccins ?
+  - id: concerns
+    text: Ozali na mitungisi to mituna na ntina ya mangwele?
+  # Qui ou quoi vous aide à décider de vous faire vacciner : famille, médecin, église, médias ?
+  - id: influences
+    text: >-
+      Nani to nini esalisaka yo kozwa mokano ya kozwa mangwele to te: libota, monganga,
+      lingomba, to basango?
