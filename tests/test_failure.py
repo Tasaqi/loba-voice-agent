@@ -3,8 +3,15 @@
 import asyncio
 import json
 import signal
+from types import SimpleNamespace
 
-from pipecat.frames.frames import EndFrame, TTSSpeakFrame
+from pipecat.frames.frames import (
+    BotStartedSpeakingFrame,
+    BotStoppedSpeakingFrame,
+    EndFrame,
+    InterruptionFrame,
+    TTSSpeakFrame,
+)
 from test_record import fake_client  # pytest puts tests/ on sys.path
 
 from loba import bot
@@ -85,3 +92,18 @@ async def test_shutdown_signal_ends_calls_before_server_stops(monkeypatch):
         for s, handler in saved.items():
             signal.signal(s, handler)
     assert sorted(events) == ["call ended", "server stops"]
+
+
+async def test_interruption_counts_only_while_bot_audio_plays():
+    record = CallRecord(profile="Lingala")
+    observer = bot.InterruptionObserver(record)
+    for frame in (
+        InterruptionFrame(),  # bot silent: a new user turn, not an interruption
+        BotStartedSpeakingFrame(),
+        InterruptionFrame(),  # caller talks over the bot
+        InterruptionFrame(),  # same barge-in, raised again
+        BotStoppedSpeakingFrame(),
+        InterruptionFrame(),
+    ):
+        await observer.on_push_frame(SimpleNamespace(frame=frame))
+    assert len(record.interruptions) == 1
