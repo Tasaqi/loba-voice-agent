@@ -1,0 +1,20 @@
+# Interview configuration (placeholders; filled in when the flow is built).
+
+providers:
+  stt: elevenlabs
+  llm: google
+  tts: elevenlabs
+
+voice:
+  voice_id: null
+  language: ln
+
+turn:
+  vad_stop_secs: null
+  user_idle_timeout_secs: null
+
+limits:
+  max_retries: null
+  max_follow_ups: null
+
+questions: []
