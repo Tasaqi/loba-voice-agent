@@ -1,6 +1,8 @@
 """Pipecat voice bot: SmallWebRTC, ElevenLabs STT/TTS, GPT-4o, and the interview flow."""
 
+import asyncio
 import os
+import signal
 from datetime import UTC, datetime
 
 from dotenv import load_dotenv
@@ -25,10 +27,12 @@ from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSServic
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import TransportParams
+from pipecat.turns.empty_user_turn import EmptyUserTurnConfig
 from pipecat.turns.user_start import MinWordsUserTurnStartStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
+from loba import prompts
 from loba.config import Profile, load_profile
 from loba.flow import Interview
 from loba.metrics import summarize, turn_latency
@@ -52,6 +56,31 @@ def require_env() -> dict[str, str]:
             "Copy .env.example to .env and fill them in."
         )
     return {k: os.environ[k] for k in REQUIRED_ENV}
+
+
+# Calls in progress. The dev server waits for them before it stops, so Docker would kill a
+# call mid-way and lose its record; on a stop signal they are ended first.
+_calls: set[WorkerRunner] = set()
+_shutdown_hooked = False
+
+
+def end_calls_on_shutdown() -> None:
+    """Run once per process: on SIGTERM/SIGINT, end every call, then let the server stop."""
+    global _shutdown_hooked
+    if _shutdown_hooked:
+        return
+    _shutdown_hooked = True
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        server_handler = signal.getsignal(sig)
+
+        def handler(signum, frame, server_handler=server_handler):
+            for runner in list(_calls):
+                asyncio.run_coroutine_threadsafe(runner.cancel(reason="server stopping"), loop)
+            if callable(server_handler):
+                server_handler(signum, frame)
+
+        signal.signal(sig, handler)
 
 
 class LanguageObserver(BaseObserver):
@@ -140,6 +169,8 @@ async def bot(runner_args: RunnerArguments):
             user_turn_strategies=UserTurnStrategies(
                 start=[MinWordsUserTurnStartStrategy(min_words=profile.min_words_interrupt)]
             ),
+            # Speech STT could not transcribe gets one "please repeat", never silence.
+            empty_user_turn=EmptyUserTurnConfig(idle_prompt=prompts.unheard(profile)),
         ),
     )
     user_aggregator, assistant_aggregator = aggregators
@@ -173,6 +204,8 @@ async def bot(runner_args: RunnerArguments):
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
+        # strategy None = ended by the stop timeout, not by end-of-turn detection.
+        logger.info(f"User turn ended by {strategy}, transcribed: {bool(message.content)}")
         if message.content:
             record.transcript.append(
                 Turn(role="user", text=message.content, language=languages.last, t=record.elapsed())
@@ -189,8 +222,12 @@ async def bot(runner_args: RunnerArguments):
     async def on_pipeline_error(worker, frame: ErrorFrame):
         await on_provider_error(record, worker, profile, frame.error)
 
+    connected = False
+
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
+        nonlocal connected
+        connected = True
         logger.info(f"Client connected, call {record.call_id}")
         await flow_manager.initialize(Interview(profile).start())
 
@@ -199,8 +236,16 @@ async def bot(runner_args: RunnerArguments):
         logger.info("Client disconnected")
         await runner.cancel()
 
+    end_calls_on_shutdown()
+    _calls.add(runner)
     await runner.add_workers(worker)
-    await runner.run()
+    try:
+        await runner.run()
+    finally:
+        _calls.discard(runner)
+    if not connected:  # e.g. WebRTC never connected: nothing happened, so no record
+        logger.info(f"No caller connected, call {record.call_id} not recorded")
+        return
     # Short timeout: the record is written only after themes, even when OpenAI is down.
     themes_client = AsyncOpenAI(api_key=env["OPENAI_API_KEY"], timeout=15, max_retries=1)
     await finish_record(record, flow_manager.state, themes_client)

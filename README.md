@@ -29,25 +29,25 @@ hold whatever the LLM says.
 
 ## Requirements checklist
 
-| # | Requirement | Where it lives | How to check |
-|---|---|---|---|
-| 1 | Dockerized Python agent with Pipecat | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`bot.py`](src/loba/bot.py) | `docker compose up --build`, talk at http://localhost:7860/client |
-| 2 | Local browser WebRTC (no SIP, cloud or custom UI) | SmallWebRTC + the runner's built-in client | The video opens the built-in client |
-| 3 | Lingala interview on vaccine perceptions | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py) | Sample transcript is in Lingala |
-| 4 | Greeting and verbal consent | `consent` node, [`flow.py`](src/loba/flow.py) | `test_no_consent_ends_politely`; [`decline.yaml`](harness/scripts/decline.yaml) |
-| 5 | 18+ eligibility check | `age` node; `after_age` rule in code | `test_under_18_screened_out` (16, 17), `test_adult_continues` (18, 30), `test_unclear_age_reasks_then_ends`; [`underage.yaml`](harness/scripts/underage.yaml) |
-| 6 | Open questions with natural follow-up | question nodes; `max_follow_ups` in config | `test_full_interview_caps_follow_ups`; sample transcript |
-| 7 | Warm close | `end_completed` node, `end_conversation` action | Video and sample transcript |
-| 8 | Lingala/French code-switching | STT: Lingala primary, French secondary, language detection; prompt rule "always reply in Lingala" | [`code_switch.yaml`](harness/scripts/code_switch.yaml); `language` per user turn in the call record |
-| 9 | Interruption handling | Pipecat interruptions + `MinWordsUserTurnStartStrategy` (3 words) | Video; `interruptions` in the call record |
-| 10 | Call record: transcript | [`record.py`](src/loba/record.py), aggregator turn events in `bot.py` | [`samples/sample_call.json`](samples/) |
-| 11 | Extracted answers and themes | `flow_manager.state["answers"]`; [`themes.py`](src/loba/themes.py) after the call | `answers` and `themes` in the sample |
-| 12 | Basic latency measurements | `UserBotLatencyObserver` + [`metrics.py`](src/loba/metrics.py) | Per-turn latency and P50/P95 in the sample and [below](#latency) |
-| 13 | GitHub repo with run instructions | This README | [Quick start](#quick-start) |
-| 14 | Brief explanation of design choices | This README | [Design choices](#design-choices) |
-| 15 | One sample call output | [`samples/sample_call.json`](samples/) | From a real run, not hand-written |
-| 16 | Lightweight tests or verification harness | [`tests/`](tests/), [`harness/scripts/`](harness/scripts/) | `uv run pytest`; [evals](#tests-and-evals) |
-| 17 | 3–5 minute walkthrough video | [`VIDEO.md`](VIDEO.md) | Full interview, an interruption and a code-switch |
+| #  | Requirement                                       | Where it lives                                                                                         | How to check                                                                                                                                                         |
+| -- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Dockerized Python agent with Pipecat              | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`bot.py`](src/loba/bot.py) | `docker compose up --build`, talk at http://localhost:7860/client                                                                                                  |
+| 2  | Local browser WebRTC (no SIP, cloud or custom UI) | SmallWebRTC + the runner's built-in client                                                             | The video opens the built-in client                                                                                                                                  |
+| 3  | Lingala interview on vaccine perceptions          | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py)                    | Sample transcript is in Lingala                                                                                                                                      |
+| 4  | Greeting and verbal consent                       | `consent` node, [`flow.py`](src/loba/flow.py)                                                       | `test_no_consent_ends_politely`; [`decline.yaml`](harness/scripts/decline.yaml)                                                                                   |
+| 5  | 18+ eligibility check                             | `age` node; `after_age` rule in code                                                               | `test_under_18_screened_out` (16, 17), `test_adult_continues` (18, 30), `test_unclear_age_reasks_then_ends`; [`underage.yaml`](harness/scripts/underage.yaml) |
+| 6  | Open questions with natural follow-up             | question nodes; `max_follow_ups` in config                                                           | `test_full_interview_caps_follow_ups`; sample transcript                                                                                                           |
+| 7  | Warm close                                        | `end_completed` node, `end_conversation` action                                                    | Video and sample transcript                                                                                                                                          |
+| 8  | Lingala/French code-switching                     | STT: Lingala primary, French secondary, language detection; prompt rule "always reply in Lingala"      | [`code_switch.yaml`](harness/scripts/code_switch.yaml); `language` per user turn in the call record                                                               |
+| 9  | Interruption handling                             | Pipecat interruptions + `MinWordsUserTurnStartStrategy` (3 words)                                    | Video; `interruptions` in the call record                                                                                                                          |
+| 10 | Call record: transcript                           | [`record.py`](src/loba/record.py), aggregator turn events in `bot.py`                               | [`samples/sample_call.json`](samples/)                                                                                                                              |
+| 11 | Extracted answers and themes                      | `flow_manager.state["answers"]`; [`themes.py`](src/loba/themes.py) after the call                   | `answers` and `themes` in the sample                                                                                                                             |
+| 12 | Basic latency measurements                        | `UserBotLatencyObserver` + [`metrics.py`](src/loba/metrics.py)                                      | Per-turn latency and P50/P95 in the sample and [below](#latency)                                                                                                      |
+| 13 | GitHub repo with run instructions                 | This README                                                                                            | [Quick start](#quick-start)                                                                                                                                           |
+| 14 | Brief explanation of design choices               | This README                                                                                            | [Design choices](#design-choices)                                                                                                                                     |
+| 15 | One sample call output                            | [`samples/sample_call.json`](samples/)                                                                | From a real run, not hand-written                                                                                                                                    |
+| 16 | Lightweight tests or verification harness         | [`tests/`](tests/), [`harness/scripts/`](harness/scripts/)                                           | `uv run pytest`; [evals](#tests-and-evals)                                                                                                                          |
+| 17 | 3–5 minute walkthrough video                     | [`VIDEO.md`](VIDEO.md)                                                                                | Full interview, an interruption and a code-switch                                                                                                                    |
 
 ## Quick start
 
@@ -78,7 +78,8 @@ Menu names can move; the links go straight to each page.
 
 **`ELEVENLABS_VOICE_ID`**
 1. Pick a voice in the [Voice Library](https://elevenlabs.io/app/voice-library) and add it to
-   **My Voices**.
+   **My Voices**. Any voice works: the model, not the voice, speaks Lingala, so the library's
+   language filter (often empty for Lingala) isn't needed. Searching by accent helps.
 2. In **My Voices**, open the voice's menu and copy its **voice ID** into `.env`.
 3. Before a demo, listen to a Lingala line from [`config/lingala.yaml`](config/lingala.yaml) in
    that voice in the ElevenLabs text-to-speech page; voices differ a lot in Lingala.
@@ -87,6 +88,11 @@ Menu names can move; the links go straight to each page.
 
 Open http://localhost:7860/client, start the call and allow the microphone. The agent greets
 you in Lingala. When the call ends, its record is written to `call_records/<call_id>.json`.
+Stopping the container ends live calls first, so their records are still written.
+
+Use `localhost`, not the `http://0.0.0.0:7860` the server prints: browsers allow the microphone
+only on localhost or HTTPS. The first call after a start can take up to about 30 s to connect;
+later calls connect in about a second.
 
 Without Docker: `uv sync`, then `uv run python -m loba.bot`.
 
@@ -110,11 +116,11 @@ uv run python -m loba.bot                                         # terminal 1
 uv run --group evals python -m pipecat.evals run harness/scripts  # terminal 2
 ```
 
-| Scenario | Kind | Checks |
-|---|---|---|
-| `decline` | scripted | `record_consent(agreed=false)`, then the decline node; nothing more is asked |
-| `underage` | scripted | `record_age(16)`, then the ineligible node, before any question |
-| `code_switch` | scripted | French answers; every reply stays in Lingala, no medical advice |
+| Scenario            | Kind      | Checks                                                                              |
+| ------------------- | --------- | ----------------------------------------------------------------------------------- |
+| `decline`         | scripted  | `record_consent(agreed=false)`, then the decline node; nothing more is asked      |
+| `underage`        | scripted  | `record_age(16)`, then the ineligible node, before any question                   |
+| `code_switch`     | scripted  | French answers; every reply stays in Lingala, no medical advice                     |
 | `hesitant_caller` | simulated | An LLM plays a hesitant respondent who drifts into French; the whole call is judged |
 
 _Eval results: pending first run._
@@ -140,6 +146,8 @@ labelled `fr`.
 
 **Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
 speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
+If the caller spoke but STT returned no text, the bot asks once, in Lingala, to repeat, instead
+of waiting in silence.
 
 **One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
 model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict
@@ -159,14 +167,15 @@ Lingala benchmarks are sparse and mostly vendor-reported, so each pick is the be
 option, with a check built into the harness where evidence is thin. The figures are collected in
 [Lingala Model Benchmarks](https://claude.ai/artifact/4DJuyRNavjSUaXXP9NoPB8).
 
-| Stage | Choice | Evidence | Why |
-|---|---|---|---|
-| STT | ElevenLabs Scribe (realtime v2 in the bot) | 13.9% WER on FLEURS Lingala for Scribe v1 (vendor-reported; next best Gemini Flash 2 at 24.7%, Whisper Large v3 at 69.3%). No published figure for realtime v2 | Lowest published Lingala WER; also handles French, so code-switched turns stay on one engine |
-| LLM | OpenAI GPT-4o | IrokoBench AfriMMLU: 61.0 in Lingala vs 87.4 in English (Llama 3.1 70B: 40.0) | Strongest Lingala results published; reliable function calling for Pipecat Flows |
-| TTS | ElevenLabs Eleven v4 Turbo | No published Lingala score | Lists Lingala, low latency, streams word timings so interrupted turns keep only what the caller heard |
-| TTS fallback (planned, not built) | UBC-NLP Simba-TTS-lin | No published Lingala score | CC-BY-4.0, runs offline; it would plug in as another TTS service without touching the flow or call record code |
+| Stage                             | Choice                                     | Evidence                                                                                                                                                       | Why                                                                                                            |
+| --------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| STT                               | ElevenLabs Scribe (realtime v2 in the bot) | 13.9% WER on FLEURS Lingala for Scribe v1 (vendor-reported; next best Gemini Flash 2 at 24.7%, Whisper Large v3 at 69.3%). No published figure for realtime v2 | Lowest published Lingala WER; also handles French, so code-switched turns stay on one engine                   |
+| LLM                               | OpenAI GPT-4o                              | IrokoBench AfriMMLU: 61.0 in Lingala vs 87.4 in English (Llama 3.1 70B: 40.0)                                                                                  | Strongest Lingala results published; reliable function calling for Pipecat Flows                               |
+| TTS                               | ElevenLabs Eleven v4 Turbo                 | No published Lingala score                                                                                                                                     | Lists Lingala, low latency, streams word timings so interrupted turns keep only what the caller heard          |
+| TTS fallback (planned, not built) | UBC-NLP Simba-TTS-lin                      | No published Lingala score                                                                                                                                     | CC-BY-4.0, runs offline; it would plug in as another TTS service without touching the flow or call record code |
 
 **Design consequences**
+
 - GPT-4o is at chance (32.7 vs 33.3) on Lingala inference (AfriXNLI), so instructions and
   extraction are in English, replies are in Lingala, and themes are tagged from the answers after
   the call.
@@ -190,14 +199,14 @@ into stages.
 
 _Pending: numbers from [`samples/sample_call.json`](samples/)._
 
-| Stage | P50 (s) | P95 (s) |
-|---|---|---|
-| Endpointing (VAD wait + turn detection) | – | – |
-| STT | – | – |
-| LLM (to first speakable text) | – | – |
-| TTS (to first audio) | – | – |
-| Other (pipeline, transport) | – | – |
-| **Total** | – | – |
+| Stage                                   | P50 (s) | P95 (s) |
+| --------------------------------------- | ------- | ------- |
+| Endpointing (VAD wait + turn detection) | –      | –      |
+| STT                                     | –      | –      |
+| LLM (to first speakable text)           | –      | –      |
+| TTS (to first audio)                    | –      | –      |
+| Other (pipeline, transport)             | –      | –      |
+| **Total**                         | –      | –      |
 
 ## Limitations
 
@@ -215,12 +224,12 @@ _Pending: numbers from [`samples/sample_call.json`](samples/)._
 
 ## Evaluation plan
 
-| What | How | Metric |
-|---|---|---|
-| STT | 100+ utterances from native speakers in Kinshasa (age, gender, noise, code-switched), transcribed by native annotators; repeated on 8 kHz phone audio | WER/CER for Lingala and French segments; language-ID accuracy per turn |
-| TTS voice | At least 5 native listeners rate the interview lines | Naturalness and intelligibility (1–5); listeners write down what they heard |
-| Interview behaviour | Nightly run of the scripted and simulated evals, with more personas | Pass rate per scenario, judge reasons |
-| Latency | Call records from every test call | P50/P95 per stage over time |
+| What                | How                                                                                                                                                   | Metric                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| STT                 | 100+ utterances from native speakers in Kinshasa (age, gender, noise, code-switched), transcribed by native annotators; repeated on 8 kHz phone audio | WER/CER for Lingala and French segments; language-ID accuracy per turn       |
+| TTS voice           | At least 5 native listeners rate the interview lines                                                                                                  | Naturalness and intelligibility (1–5); listeners write down what they heard |
+| Interview behaviour | Nightly run of the scripted and simulated evals, with more personas                                                                                   | Pass rate per scenario, judge reasons                                        |
+| Latency             | Call records from every test call                                                                                                                     | P50/P95 per stage over time                                                  |
 
 ## Pipecat vs LiveKit
 
@@ -231,13 +240,13 @@ calls. LiveKit's strength is its own WebRTC media server and SIP stack for runni
 
 For production I'd decide on:
 
-| Criterion | Question |
-|---|---|
-| Telephony | Which South African carrier and SIP path, and which framework connects to it with less glue? |
-| Hosting | Self-hosted media and agents, or a managed service? |
-| Scale | How many concurrent calls must one deploy hold, and how are calls drained on deploys? |
-| Observability | Can we keep per-stage latency and per-turn checkpoints? |
-| Evals | Can we keep automated multi-turn simulations in CI? |
+| Criterion     | Question                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| Telephony     | Which South African carrier and SIP path, and which framework connects to it with less glue? |
+| Hosting       | Self-hosted media and agents, or a managed service?                                          |
+| Scale         | How many concurrent calls must one deploy hold, and how are calls drained on deploys?        |
+| Observability | Can we keep per-stage latency and per-turn checkpoints?                                      |
+| Evals         | Can we keep automated multi-turn simulations in CI?                                          |
 
 ## What I'd do next for production
 
@@ -251,11 +260,11 @@ For production I'd decide on:
 
 ## Repository layout
 
-| Path | What |
-|---|---|
-| `src/loba/bot.py` | Pipeline, services, record capture, error handling |
-| `src/loba/flow.py` | Interview rules and Flows nodes |
-| `src/loba/config.py`, `config/lingala.yaml` | Language profile |
-| `src/loba/record.py`, `metrics.py`, `themes.py` | Call record, latency stages, themes |
-| `tests/` | Unit tests (no keys) |
-| `harness/` | Eval scenarios and the GPT-4o judge |
+| Path                                                  | What                                               |
+| ----------------------------------------------------- | -------------------------------------------------- |
+| `src/loba/bot.py`                                   | Pipeline, services, record capture, error handling |
+| `src/loba/flow.py`                                  | Interview rules and Flows nodes                    |
+| `src/loba/config.py`, `config/lingala.yaml`       | Language profile                                   |
+| `src/loba/record.py`, `metrics.py`, `themes.py` | Call record, latency stages, themes                |
+| `tests/`                                            | Unit tests (no keys)                               |
+| `harness/`                                          | Eval scenarios and the GPT-4o judge                |
