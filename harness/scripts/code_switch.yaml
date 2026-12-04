@@ -35,5 +35,7 @@ scenarios:
               - name: record_answer
           - event: response
             eval: >-
-              replies in Lingala, not in French, with either a follow-up about the side effects
-              or the next question, without giving medical advice
+              replies in Lingala, not in French, without giving medical advice, with either an
+              open follow-up that invites them to say more about their worry (it must not suggest
+              an answer), or the next interview question, which asks whether they trust the
+              vaccines given at the hospital

@@ -32,9 +32,7 @@ def test_unknown_key_rejected(tmp_path):
         load_profile(path)
 
 
-def test_reasks_use_scripted_lines():
-    """Re-asks are spoken word for word from the profile, never improvised by the LLM."""
+def test_consent_reask_is_scripted():
+    """The consent re-ask is the one screening line the LLM speaks: it must be word for word."""
     p = load_profile(DEFAULT_PROFILE)
     assert p.text.reask_consent in prompts.consent(p)
-    assert p.text.reask_age in prompts.age(p, reask=True)
-    assert p.text.reask_age not in prompts.age(p, reask=False)

@@ -15,6 +15,13 @@ def call():
     return Interview(PROFILE), SimpleNamespace(state={})
 
 
+def says(node):
+    """The exact line a node tells the LLM to say, with no room to reword or skip it."""
+    task = node["task_messages"][0]["content"]
+    assert task.startswith('Say exactly this and nothing else: "')
+    return task.split('"')[1]
+
+
 def end_text(node):
     assert node["pre_actions"][0]["type"] == "end_conversation"
     return node["pre_actions"][0]["text"]
@@ -76,6 +83,21 @@ async def test_full_interview_caps_follow_ups(call):
     per_question = 1 + PROFILE.max_follow_ups
     assert all(len(a) == per_question for a in fm.state["answers"].values())
     assert list(fm.state["answers"]) == [q.id for q in PROFILE.questions]
+
+
+async def test_scripted_lines_are_given_word_for_word(call):
+    """Every scripted line is given word for word: the LLM gets no freedom to drop one."""
+    interview, fm = call
+    t = PROFILE.text
+    assert says(interview.start()) == t.greeting_consent
+    _, node = await interview.record_consent({"agreed": True}, fm)
+    assert says(node) == f"{t.thanks} {t.ask_age}"
+    _, node = await interview.record_age({"age": -1}, fm)
+    assert says(node) == t.reask_age
+    _, node = await interview.record_age({"age": 30}, fm)
+    for q in PROFILE.questions:
+        assert says(node) == f"{t.thanks} {q.text}"
+        _, node = await interview.record_answer({"answer": "a", "wants_follow_up": False}, fm)
 
 
 def test_rules():

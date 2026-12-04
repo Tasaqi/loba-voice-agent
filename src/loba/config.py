@@ -26,6 +26,7 @@ class Texts(_Strict):
 
     greeting_consent: str
     reask_consent: str
+    thanks: str
     ask_age: str
     reask_age: str
     declined: str

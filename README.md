@@ -113,7 +113,7 @@ The evals use Pipecat's eval tool against the running bot (keys needed; GPT-4o i
 
 ```sh
 uv run python -m loba.bot                                         # terminal 1
-uv run --group evals python -m pipecat.evals run harness/scripts  # terminal 2
+uv run --group evals python -m pipecat.evals run harness/scripts --logs-dir eval_logs  # terminal 2
 ```
 
 | Scenario            | Kind      | Checks                                                                              |
@@ -123,7 +123,14 @@ uv run --group evals python -m pipecat.evals run harness/scripts  # terminal 2
 | `code_switch`     | scripted  | French answers; every reply stays in Lingala, no medical advice                     |
 | `hesitant_caller` | simulated | An LLM plays a hesitant respondent who drifts into French; the whole call is judged |
 
-_Eval results: pending first run._
+**Results** (4 December 2026, against the Docker container): 4/4 scenarios passed in each of two
+full runs. In both, the simulated caller finished the interview: outcome `completed`, all four
+questions answered, one or two follow-ups. Each run takes about 1 min 45 s.
+
+The evals caught two real bugs on the way: the LLM once skipped a question after "thank them,
+then ask" (fixed by scripting every line word for word) and once asked a leading follow-up,
+"don't you think…" (fixed in the follow-up prompt). The judge reads Lingala through GPT-4o, so
+borderline replies can be judged either way; criteria name the expected question to limit that.
 
 The evals send text turns, so they test the interview logic and the language rule, not speech
 recognition or interruptions; those are shown in the video and the sample call.
@@ -150,9 +157,11 @@ If the caller spoke but STT returned no text, the bot asks once, in Lingala, to 
 of waiting in silence. A finished turn waits up to 1 s for the final Lingala transcript (Pipecat's
 default of 0.41 s split turns in real calls); it ends the moment the transcript arrives.
 
-**Scripted re-asks.** When consent or age is unclear, the bot repeats a fixed line from the
-profile, so consent and age screening use only fixed text a native speaker can review.
-Follow-ups and short thanks are still written by the LLM.
+**Scripted lines.** The greeting, the age question, both re-asks and every interview question
+come word for word from the profile, so a native speaker can review all of them. Each step tells
+the LLM to "say exactly this and nothing else". A looser instruction ("thank them, then ask")
+once let it skip a question; the `hesitant_caller` eval now fails if any question is skipped.
+Only follow-ups are written by the LLM, and they must be open and neutral.
 
 **One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
 model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict
@@ -259,6 +268,9 @@ For production I'd decide on:
 - Graceful draining on deploys, and per-turn checkpoints so dropped calls can resume.
 - Per-language provider routing with failover, instead of ending the call on an error (for
   Lingala TTS: Simba-TTS-lin, offline).
+- Speak scripted lines from code (Flows `tts_say`) instead of through the LLM. Tried here: with
+  ElevenLabs Dialogue TTS some of those lines came back with no audio and ended the call, so it
+  needs that fixed first.
 - PII redaction before transcripts are stored.
 - A native-speaker evaluation set for each language (see [Evaluation plan](#evaluation-plan)).
 - Settle Pipecat vs LiveKit on the criteria above, once the telephony path is fixed.
