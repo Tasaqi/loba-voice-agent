@@ -7,8 +7,7 @@ def consent(p: Profile) -> str:
     return (
         f'Greet the respondent and ask for consent by saying exactly: "{p.text.greeting_consent}" '
         "Only a clear yes or no counts: call record_consent then. If they ask you to repeat, "
-        "repeat the question. If the reply is unclear or cut off, briefly ask again in "
-        f"{p.language}."
+        f'or the reply is unclear or cut off, say exactly: "{p.text.reask_consent}"'
     )
 
 
@@ -20,9 +19,12 @@ def unheard(p: Profile) -> str:
 
 
 def age(p: Profile, reask: bool) -> str:
-    lead = "Their age was unclear. Politely ask again" if reask else "Thank them briefly, then ask"
+    if reask:
+        lead, line = "Their age was unclear. Ask again", p.text.reask_age
+    else:
+        lead, line = "Thank them briefly, then ask", p.text.ask_age
     return (
-        f'{lead}, saying: "{p.text.ask_age}" '
+        f'{lead}, saying exactly: "{line}" '
         "When they reply, call record_age with their age in years. If they give no clear number, "
         "including when they are unsure or ask you to repeat, call record_age with -1: never ask "
         "again on your own. Do not comment on whether they qualify."
