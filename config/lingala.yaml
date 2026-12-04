@@ -6,9 +6,13 @@
 
 language: Lingala
 
-# ElevenLabs: Lingala ("ln") is only supported by the eleven_v3 family.
+# ISO 639-1 code for STT and TTS. French is a secondary STT language because
+# respondents in Kinshasa often switch to French mid-answer.
+language_code: ln
+stt_secondary_languages: [fr]
+
+# ElevenLabs: Lingala is only supported by the eleven_v3 family.
 tts_model: eleven_v3_conversational
-tts_language: ln
 
 # While the bot is speaking, the caller must say this many words to interrupt it,
 # so backchannels like "ee" or "mm" don't cut the bot off.

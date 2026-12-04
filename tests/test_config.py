@@ -9,7 +9,7 @@ from loba.config import DEFAULT_PROFILE, load_profile
 
 def test_shipped_profile_loads():
     p = load_profile(DEFAULT_PROFILE)
-    assert p.tts_language == "ln"
+    assert p.language_code == "ln"
     assert len(p.questions) >= 3
 
 
