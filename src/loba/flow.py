@@ -11,12 +11,9 @@ from pipecat.flows import FlowManager, FlowsFunctionSchema, NodeConfig
 
 from loba import prompts
 from loba.config import Profile
+from loba.record import Outcome
 
 MIN_AGE = 18
-
-Outcome = Literal[
-    "completed", "declined_consent", "ineligible", "no_age", "provider_error", "disconnected"
-]
 
 
 def after_consent(agreed: bool) -> Literal["age", "declined"]:
