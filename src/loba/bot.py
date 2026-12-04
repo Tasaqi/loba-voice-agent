@@ -50,7 +50,7 @@ from loba.themes import extract_themes
 
 load_dotenv()
 
-# Strongest published Lingala results (IrokoBench); see README, Provider choice.
+# Strongest published Lingala results (IrokoBench); see docs/details.md, Provider choice.
 LLM_MODEL = "gpt-4o"
 
 REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
@@ -131,7 +131,7 @@ async def on_provider_error(record: CallRecord, worker, profile: Profile, error:
     """Apologise and end the call instead of going silent; mark the outcome once.
 
     shortcut: any pipeline error ends the call; per-provider failover would let it continue
-    (README, production next steps).
+    (docs/details.md, next steps for production).
     """
     if record.outcome == "provider_error":
         return
