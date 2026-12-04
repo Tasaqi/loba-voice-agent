@@ -16,8 +16,8 @@ flowchart LR
     B([Browser<br/>/client]) <-->|WebRTC audio| T[SmallWebRTC<br/>transport]
     T --> STT[ElevenLabs Scribe<br/>Lingala + French]
     STT --> U[User aggregator<br/>VAD, Smart Turn,<br/>3-word interrupt]
-    U --> LLM[Gemini<br/>+ Pipecat Flows]
-    LLM --> TTS[ElevenLabs v3<br/>Lingala voice]
+    U --> LLM[GPT-4o<br/>+ Pipecat Flows]
+    LLM --> TTS[ElevenLabs v4 Turbo<br/>Lingala voice]
     TTS --> T
     LLM <-.->|function calls| F[flow.py rules<br/>consent, 18+,<br/>follow-up cap]
     O[Observers:<br/>latency, language,<br/>turns, errors] -.-> R[(call_records/<br/>id.json)]
@@ -51,8 +51,8 @@ hold whatever the LLM says.
 
 ## Quick start
 
-You need Docker, an [ElevenLabs](https://elevenlabs.io) API key with a voice ID, and a
-[Gemini](https://aistudio.google.com/apikey) API key.
+You need Docker, an [ElevenLabs](https://elevenlabs.io) API key with a voice ID, and an
+[OpenAI](https://platform.openai.com/api-keys) API key.
 
 ```sh
 cp .env.example .env        # then fill in the three keys
@@ -77,7 +77,7 @@ The unit tests prove the rules without audio or an LLM: no consent ends the call
 screened out, an unclear age is asked once more and then ends the call, follow-ups stop at the
 cap, and a provider error ends the call with an apology and a `provider_error` record.
 
-The evals use Pipecat's eval tool against the running bot (keys needed; Gemini is the judge):
+The evals use Pipecat's eval tool against the running bot (keys needed; GPT-4o is the judge):
 
 ```sh
 uv run python -m loba.bot                              # terminal 1
@@ -107,14 +107,11 @@ its own prompt and functions. The LLM fills in function arguments; [`flow.py`](s
 picks the next node with plain rules that are unit-tested. Consent, the 18+ screen and the
 follow-up cap cannot be talked around.
 
-**Providers.**
+**Code-switching on one engine.** STT runs with Lingala as the primary language and French as a
+secondary one, and reports the detected language of each turn; the call record keeps it.
 
-| Stage | Choice | Why |
-|---|---|---|
-| STT | ElevenLabs Scribe v2 realtime | Supports Lingala; takes French as a secondary language and reports the detected language per turn |
-| LLM | Gemini Flash | Fast, reliable function calling, handles French; its Lingala output is part of the native review |
-| TTS | ElevenLabs `eleven_v3_conversational` | The only ElevenLabs family with Lingala. It streams through the Text-to-Dialogue endpoint, which is slower to first audio than the Flash models, which have no Lingala |
-| Turns | Silero VAD + Smart Turn v3 + 3-word interrupt | Backchannels like "ee" or "mm" don't cut the bot off; three words do |
+**Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
+speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
 
 **One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
 model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict
@@ -127,6 +124,35 @@ Lingala, ends the call, and the record is marked `provider_error` with the error
 **Typed call record.** [`record.py`](src/loba/record.py) is a Pydantic schema: outcome, consent,
 age, transcript with detected language per user turn, answers per question, themes,
 interruptions, per-turn latency and P50/P95.
+
+## Provider choice
+
+Lingala benchmarks are sparse and mostly vendor-reported, so each pick is the best *published*
+option, with a check built into the harness where evidence is thin. The figures are collected in
+[Lingala Model Benchmarks](https://claude.ai/artifact/4DJuyRNavjSUaXXP9NoPB8).
+
+| Stage | Choice | Evidence | Why |
+|---|---|---|---|
+| STT | ElevenLabs Scribe (realtime v2 in the bot) | 13.9% WER on FLEURS Lingala for Scribe v1 (vendor-reported; next best Gemini Flash 2 at 24.7%, Whisper Large v3 at 69.3%). No published figure for realtime v2 | Lowest published Lingala WER; also handles French, so code-switched turns stay on one engine |
+| LLM | OpenAI GPT-4o | IrokoBench AfriMMLU: 61.0 in Lingala vs 87.4 in English (Llama 3.1 70B: 40.0) | Strongest Lingala results published; reliable function calling for Pipecat Flows |
+| TTS | ElevenLabs Eleven v4 Turbo | No published Lingala score | Lists Lingala, low latency, streams word timings so interrupted turns keep only what the caller heard |
+| TTS fallback (planned, not built) | UBC-NLP Simba-TTS-lin | No published Lingala score | CC-BY-4.0, runs offline; it would plug in as another TTS service without touching the flow or call record code |
+
+**Design consequences**
+- GPT-4o is at chance (32.7 vs 33.3) on Lingala inference (AfriXNLI), so instructions and
+  extraction are in English, replies are in Lingala, and themes are tagged from the answers after
+  the call.
+- FLEURS is clean read speech; phone audio with code-switching will score worse.
+  `harness/` is how I'd build a per-language eval set.
+- No TTS benchmark exists for Lingala, so voice quality needs native-speaker ratings (1–5). That
+  hasn't been done yet (see [Evaluation plan](#evaluation-plan)).
+
+Not chosen: Deepgram (no Lingala), AssemblyAI (batch only), Meta mms-tts-lin (non-commercial
+licence).
+
+Sources: [ElevenLabs Lingala STT](https://elevenlabs.io/speech-to-text/lingala) ·
+[IrokoBench](https://arxiv.org/abs/2406.03368) ·
+[Simba-TTS-lin](https://huggingface.co/UBC-NLP/Simba-TTS-lin)
 
 ## Latency
 
@@ -147,15 +173,16 @@ _Pending: numbers from [`samples/sample_call.json`](samples/)._
 
 ## Limitations
 
-- **Lingala quality is unmeasured.** I have not tested STT word error rate or how natural the v3
-  voice sounds to native speakers. Both are likely weaker than for French or English.
+- **Lingala quality is unmeasured here.** The STT figure is vendor-reported on clean read speech,
+  and nobody has yet rated the v4 Turbo voice. Both are likely weaker than for French or English.
 - **The Lingala wording needs native review.** A non-native speaker drafted the questions and
   lines in `lingala.yaml` (French glosses beside each).
 - **Smart Turn v3 on Lingala is untested.** It may wait too long or cut speakers off; VAD silence
   is the fallback.
 - **Any provider error ends the call.** There is no failover yet.
 - **Themes are LLM-generated** English labels from the answers, not coded by a researcher.
-- **Evals use text turns**, so they don't cover STT or interruptions.
+- **Evals use text turns**, so they don't cover STT or interruptions. GPT-4o judges a GPT-4o
+  bot, so the judge can share the bot's blind spots.
 - **Single process, local only.** Records are JSON files; there is no storage or PII redaction.
 
 ## Evaluation plan
@@ -188,7 +215,8 @@ For production I'd decide on:
 
 - SIP through a South African carrier, with STT evaluated on 8 kHz phone audio.
 - Graceful draining on deploys, and per-turn checkpoints so dropped calls can resume.
-- Per-language provider routing with failover, instead of ending the call on an error.
+- Per-language provider routing with failover, instead of ending the call on an error (for
+  Lingala TTS: Simba-TTS-lin, offline).
 - PII redaction before transcripts are stored.
 - A native-speaker evaluation set for each language (see [Evaluation plan](#evaluation-plan)).
 - Settle Pipecat vs LiveKit on the criteria above, once the telephony path is fixed.
@@ -202,4 +230,4 @@ For production I'd decide on:
 | `src/loba/config.py`, `config/lingala.yaml` | Language profile |
 | `src/loba/record.py`, `metrics.py`, `themes.py` | Call record, latency stages, themes |
 | `tests/` | Unit tests (no keys) |
-| `harness/` | Eval scenarios and the Gemini judge |
+| `harness/` | Eval scenarios and the GPT-4o judge |

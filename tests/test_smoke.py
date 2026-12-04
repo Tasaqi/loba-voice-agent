@@ -13,7 +13,7 @@ def test_package_imports():
 def test_require_env_names_missing_keys(monkeypatch):
     for key in REQUIRED_ENV:
         monkeypatch.delenv(key, raising=False)
-    with pytest.raises(RuntimeError, match="GOOGLE_API_KEY"):
+    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
         require_env()
 
 

@@ -9,7 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "loguru>=0.7.3",
-    "pipecat-ai[elevenlabs,google,runner,silero,webrtc]>=1.17.0",
+    "pipecat-ai[elevenlabs,openai,runner,silero,webrtc]>=1.17.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
