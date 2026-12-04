@@ -4,6 +4,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from loba import prompts
 from loba.config import DEFAULT_PROFILE, load_profile
 
 
@@ -29,3 +30,11 @@ def test_unknown_key_rejected(tmp_path):
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_profile(path)
+
+
+def test_reasks_use_scripted_lines():
+    """Re-asks are spoken word for word from the profile, never improvised by the LLM."""
+    p = load_profile(DEFAULT_PROFILE)
+    assert p.text.reask_consent in prompts.consent(p)
+    assert p.text.reask_age in prompts.age(p, reask=True)
+    assert p.text.reask_age not in prompts.age(p, reask=False)

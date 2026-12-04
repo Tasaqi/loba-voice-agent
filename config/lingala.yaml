@@ -38,8 +38,13 @@ text:
     Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya
     bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na
     sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?
+  # Pardon, je n'ai pas bien compris. Voulez-vous participer à cette enquête ? Dites oui ou non.
+  reask_consent: >-
+    Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.
   # Quel âge avez-vous ?
   ask_age: Ozali na mibu boni?
+  # Nous avons besoin de connaître votre âge pour continuer. Quel âge avez-vous ?
+  reask_age: Tosengeli koyeba mibu na yo mpo na kokoba. Ozali na mibu boni?
   # D'accord, merci pour votre temps. Au revoir !
   declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
   # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !

@@ -140,6 +140,10 @@ async def bot(runner_args: RunnerArguments):
     # Lingala first, French as a secondary language; STT reports which one each turn used.
     stt = ElevenLabsRealtimeSTTService(
         api_key=env["ELEVENLABS_API_KEY"],
+        # How long a finished turn waits for the final transcript. Pipecat's default (0.41 s)
+        # is shorter than the 0.4-0.6 s measured on Lingala calls, so turns closed early and
+        # the late transcript opened a second turn. A turn still ends as soon as it arrives.
+        ttfs_p99_latency=1.0,
         include_language_detection=True,
         settings=ElevenLabsRealtimeSTTService.Settings(
             language=profile.language_code,

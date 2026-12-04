@@ -147,7 +147,12 @@ labelled `fr`.
 **Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
 speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
 If the caller spoke but STT returned no text, the bot asks once, in Lingala, to repeat, instead
-of waiting in silence.
+of waiting in silence. A finished turn waits up to 1 s for the final Lingala transcript (Pipecat's
+default of 0.41 s split turns in real calls); it ends the moment the transcript arrives.
+
+**Scripted re-asks.** When consent or age is unclear, the bot repeats a fixed line from the
+profile, so consent and age screening use only fixed text a native speaker can review.
+Follow-ups and short thanks are still written by the LLM.
 
 **One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
 model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict

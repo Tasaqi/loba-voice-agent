@@ -25,7 +25,9 @@ class Texts(_Strict):
     """Lines the bot speaks word for word."""
 
     greeting_consent: str
+    reask_consent: str
     ask_age: str
+    reask_age: str
     declined: str
     ineligible: str
     no_age: str
