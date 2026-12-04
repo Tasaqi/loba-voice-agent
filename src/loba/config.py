@@ -35,8 +35,9 @@ class Texts(_Strict):
 
 class Profile(_Strict):
     language: str  # human name, used in the system prompt
+    language_code: str  # ISO 639-1, for STT and TTS
+    stt_secondary_languages: list[str] = []
     tts_model: str
-    tts_language: str
     min_words_interrupt: int = Field(ge=1)
     max_age_retries: int = Field(ge=0)
     max_follow_ups: int = Field(ge=0)
