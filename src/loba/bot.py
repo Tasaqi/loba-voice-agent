@@ -1,11 +1,19 @@
-"""Pipecat voice bot entry point: SmallWebRTC, ElevenLabs STT/TTS and Gemini."""
+"""Pipecat voice bot: SmallWebRTC, ElevenLabs STT/TTS, GPT-4o, and the interview flow."""
 
+import asyncio
 import os
+import signal
+from datetime import UTC, datetime
 
 from dotenv import load_dotenv
 from loguru import logger
+from openai import AsyncOpenAI
 from pipecat.audio.vad.silero import SileroVADAnalyzer
-from pipecat.frames.frames import LLMRunFrame
+from pipecat.evals.transport import EvalTransportParams
+from pipecat.flows import FlowManager
+from pipecat.frames.frames import EndFrame, ErrorFrame, TranscriptionFrame, TTSSpeakFrame
+from pipecat.observers.base_observer import BaseObserver, FramePushed
+from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -15,22 +23,28 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
+from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
-from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
-from pipecat.services.google.llm import GoogleLLMService
+from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import TransportParams
+from pipecat.turns.empty_user_turn import EmptyUserTurnConfig
+from pipecat.turns.user_start import MinWordsUserTurnStartStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
+
+from loba import prompts
+from loba.config import Profile, load_profile
+from loba.flow import Interview
+from loba.metrics import summarize, turn_latency
+from loba.record import CallRecord, Turn, write_record
+from loba.themes import extract_themes
 
 load_dotenv()
 
-GEMINI_MODEL = "gemini-3.6-flash"
+# Strongest published Lingala results (IrokoBench); see README, Provider choice.
+LLM_MODEL = "gpt-4o"
 
-REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "GOOGLE_API_KEY")
-
-SYSTEM_INSTRUCTION = (
-    "You are a friendly voice assistant. Your replies are spoken aloud, so keep them "
-    "short and avoid emojis, lists or any formatting that cannot be spoken."
-)
+REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
 
 
 def require_env() -> dict[str, str]:
@@ -44,32 +58,122 @@ def require_env() -> dict[str, str]:
     return {k: os.environ[k] for k in REQUIRED_ENV}
 
 
+# Calls in progress. The dev server waits for them before it stops, so Docker would kill a
+# call mid-way and lose its record; on a stop signal they are ended first.
+_calls: set[WorkerRunner] = set()
+_shutdown_hooked = False
+
+
+def end_calls_on_shutdown() -> None:
+    """Run once per process: on SIGTERM/SIGINT, end every call, then let the server stop."""
+    global _shutdown_hooked
+    if _shutdown_hooked:
+        return
+    _shutdown_hooked = True
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        server_handler = signal.getsignal(sig)
+
+        def handler(signum, frame, server_handler=server_handler):
+            for runner in list(_calls):
+                asyncio.run_coroutine_threadsafe(runner.cancel(reason="server stopping"), loop)
+            if callable(server_handler):
+                server_handler(signum, frame)
+
+        signal.signal(sig, handler)
+
+
+class LanguageObserver(BaseObserver):
+    """Remembers the language STT detected in the latest transcription."""
+
+    def __init__(self):
+        super().__init__(observe_every_push=False)
+        self.last: str | None = None
+
+    async def on_push_frame(self, data: FramePushed):
+        if isinstance(data.frame, TranscriptionFrame) and data.frame.language:
+            self.last = str(data.frame.language)
+
+
+async def on_provider_error(record: CallRecord, worker, profile: Profile, error: str) -> None:
+    """Apologise and end the call instead of going silent; mark the outcome once.
+
+    shortcut: any pipeline error ends the call; per-provider failover would let it continue
+    (README, production next steps).
+    """
+    if record.outcome == "provider_error":
+        return
+    logger.error(f"Provider error, ending call: {error}")
+    record.outcome = "provider_error"
+    record.error = error
+    await worker.queue_frames([TTSSpeakFrame(profile.text.apology), EndFrame()])
+
+
+async def finish_record(record: CallRecord, state: dict, themes_client) -> None:
+    """Fill the record from the flow state and write it. Runs once the pipeline has ended."""
+    if record.outcome != "provider_error":
+        record.outcome = state.get("outcome", "disconnected")
+    record.consent = state.get("consent")
+    record.age = state.get("age")
+    record.answers = state.get("answers", {})
+    record.latency_summary = summarize(record.latency)
+    record.themes = await extract_themes(record.answers, themes_client, LLM_MODEL)
+    record.ended_at = datetime.now(UTC)
+    logger.info(f"Call record written to {write_record(record)}")
+
+
 async def bot(runner_args: RunnerArguments):
     """Session entry point discovered and called by pipecat.runner.run."""
     env = require_env()
+    profile = load_profile()
+    record = CallRecord(profile=profile.language)
 
     transport = await create_transport(
         runner_args,
-        {"webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True)},
+        {
+            "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
+            # The eval harness (harness/scripts) connects to the runner's /ws route.
+            "eval": lambda: EvalTransportParams(audio_in_enabled=True, audio_out_enabled=True),
+        },
     )
 
-    stt = ElevenLabsRealtimeSTTService(api_key=env["ELEVENLABS_API_KEY"])
-    llm = GoogleLLMService(
-        api_key=env["GOOGLE_API_KEY"],
-        settings=GoogleLLMService.Settings(
-            model=GEMINI_MODEL, system_instruction=SYSTEM_INSTRUCTION
+    # Lingala first, French as a secondary language; STT reports which one each turn used.
+    stt = ElevenLabsRealtimeSTTService(
+        api_key=env["ELEVENLABS_API_KEY"],
+        include_language_detection=True,
+        settings=ElevenLabsRealtimeSTTService.Settings(
+            language=profile.language_code,
+            secondary_languages=profile.stt_secondary_languages,
         ),
     )
-    tts = ElevenLabsTTSService(
+    # No system instruction here: each Flows node's role_message sets it.
+    llm = OpenAILLMService(
+        api_key=env["OPENAI_API_KEY"],
+        settings=OpenAILLMService.Settings(model=LLM_MODEL),
+    )
+    # Eleven v3/v4 (the families with Lingala) stream only via the Text-to-Dialogue endpoint.
+    tts = ElevenLabsDialogueTTSService(
         api_key=env["ELEVENLABS_API_KEY"],
-        settings=ElevenLabsTTSService.Settings(voice=env["ELEVENLABS_VOICE_ID"]),
+        settings=ElevenLabsDialogueTTSService.Settings(
+            model=profile.tts_model,
+            voice=env["ELEVENLABS_VOICE_ID"],
+            language=profile.language_code,
+        ),
     )
 
-    context = LLMContext()
-    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
-        context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+    aggregators = LLMContextAggregatorPair(
+        LLMContext(),
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(),
+            # Interrupting the bot takes a few words, so backchannels don't cut it off.
+            user_turn_strategies=UserTurnStrategies(
+                start=[MinWordsUserTurnStartStrategy(min_words=profile.min_words_interrupt)]
+            ),
+            # Speech STT could not transcribe gets one "please repeat", never silence.
+            empty_user_turn=EmptyUserTurnConfig(idle_prompt=prompts.unheard(profile)),
+        ),
     )
+    user_aggregator, assistant_aggregator = aggregators
 
     pipeline = Pipeline(
         [
@@ -83,25 +187,68 @@ async def bot(runner_args: RunnerArguments):
         ]
     )
 
+    latency = UserBotLatencyObserver()
+    languages = LanguageObserver()
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[latency, languages],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    flow_manager = FlowManager(worker=worker, llm=llm, context_aggregator=aggregators)
+
+    @latency.event_handler("on_latency_breakdown")
+    async def on_latency_breakdown(observer, breakdown):
+        if turn := turn_latency(breakdown):
+            record.latency.append(turn)
+
+    @user_aggregator.event_handler("on_user_turn_stopped")
+    async def on_user_turn_stopped(aggregator, strategy, message):
+        # strategy None = ended by the stop timeout, not by end-of-turn detection.
+        logger.info(f"User turn ended by {strategy}, transcribed: {bool(message.content)}")
+        if message.content:
+            record.transcript.append(
+                Turn(role="user", text=message.content, language=languages.last, t=record.elapsed())
+            )
+
+    @assistant_aggregator.event_handler("on_assistant_turn_stopped")
+    async def on_assistant_turn_stopped(aggregator, message):
+        if message.content:
+            record.transcript.append(Turn(role="bot", text=message.content, t=record.elapsed()))
+        if message.interrupted:
+            record.interruptions.append(record.elapsed())
+
+    @worker.event_handler("on_pipeline_error")
+    async def on_pipeline_error(worker, frame: ErrorFrame):
+        await on_provider_error(record, worker, profile, frame.error)
+
+    connected = False
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
-        logger.info("Client connected")
-        context.add_message({"role": "developer", "content": "Greet the caller in one sentence."})
-        await worker.queue_frames([LLMRunFrame()])
+        nonlocal connected
+        connected = True
+        logger.info(f"Client connected, call {record.call_id}")
+        await flow_manager.initialize(Interview(profile).start())
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         logger.info("Client disconnected")
         await runner.cancel()
 
+    end_calls_on_shutdown()
+    _calls.add(runner)
     await runner.add_workers(worker)
-    await runner.run()
+    try:
+        await runner.run()
+    finally:
+        _calls.discard(runner)
+    if not connected:  # e.g. WebRTC never connected: nothing happened, so no record
+        logger.info(f"No caller connected, call {record.call_id} not recorded")
+        return
+    # Short timeout: the record is written only after themes, even when OpenAI is down.
+    themes_client = AsyncOpenAI(api_key=env["OPENAI_API_KEY"], timeout=15, max_retries=1)
+    await finish_record(record, flow_manager.state, themes_client)
 
 
 if __name__ == "__main__":

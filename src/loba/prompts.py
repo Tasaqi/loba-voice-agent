@@ -6,17 +6,26 @@ from loba.config import Profile
 def consent(p: Profile) -> str:
     return (
         f'Greet the respondent and ask for consent by saying exactly: "{p.text.greeting_consent}" '
-        "When they clearly agree or refuse, call record_consent. "
-        f"If the answer is unclear, briefly ask again in {p.language}."
+        "Only a clear yes or no counts: call record_consent then. If they ask you to repeat, "
+        "repeat the question. If the reply is unclear or cut off, briefly ask again in "
+        f"{p.language}."
+    )
+
+
+def unheard(p: Profile) -> str:
+    return (
+        "The respondent said something that was not recognized. Briefly ask them, in "
+        f"{p.language}, to say it again, and repeat your last question."
     )
 
 
 def age(p: Profile, reask: bool) -> str:
-    lead = "Their age was unclear. Politely ask again" if reask else "Ask"
+    lead = "Their age was unclear. Politely ask again" if reask else "Thank them briefly, then ask"
     return (
         f'{lead}, saying: "{p.text.ask_age}" '
-        "When they answer, call record_age with their age in years, or -1 if no clear age "
-        "was given. Do not comment on whether they qualify."
+        "When they reply, call record_age with their age in years. If they give no clear number, "
+        "including when they are unsure or ask you to repeat, call record_age with -1: never ask "
+        "again on your own. Do not comment on whether they qualify."
     )
 
 

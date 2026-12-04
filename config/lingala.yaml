@@ -6,9 +6,13 @@
 
 language: Lingala
 
-# ElevenLabs: Lingala ("ln") is only supported by the eleven_v3 family.
-tts_model: eleven_v3_conversational
-tts_language: ln
+# ISO 639-1 code for STT and TTS. French is a secondary STT language because
+# respondents in Kinshasa often switch to French mid-answer.
+language_code: ln
+stt_secondary_languages: [fr]
+
+# ElevenLabs lists Lingala for the v3 and v4 families; v4 Turbo is the low-latency one.
+tts_model: eleven_v4_turbo
 
 # While the bot is speaking, the caller must say this many words to interrupt it,
 # so backchannels like "ee" or "mm" don't cut the bot off.
@@ -20,22 +24,22 @@ max_age_retries: 1
 max_follow_ups: 1
 
 role: >-
-  You are Loba, a warm and respectful interviewer running a short research interview
+  You are Lola, a warm and respectful interviewer running a short research interview
   about how people feel about vaccines. Your replies are spoken aloud: keep them short,
   with no lists, emojis or formatting. Always speak Lingala. The respondent may answer
   in French or mix French and Lingala: understand it and keep replying in Lingala.
   Stay neutral and curious: never give medical advice, correct the respondent or argue.
 
 text:
-  # Bonjour ! Je m'appelle Loba. Je fais une courte enquête sur ce que les gens pensent
+  # Bonjour ! Je m'appelle Lola. Je fais une courte enquête sur ce que les gens pensent
   # des vaccins. Cela prend environ cinq minutes. Vos réponses restent confidentielles
   # et vous pouvez arrêter à tout moment. Acceptez-vous de participer ?
   greeting_consent: >-
-    Mbote! Nkombo na ngai Loba. Nazali kosala ankete mokuse mpo na koyeba makanisi ya
+    Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya
     bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na
     sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?
-  # Merci. Quel âge avez-vous ?
-  ask_age: Matondi. Ozali na mibu boni?
+  # Quel âge avez-vous ?
+  ask_age: Ozali na mibu boni?
   # D'accord, merci pour votre temps. Au revoir !
   declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
   # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !

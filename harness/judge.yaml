@@ -1,0 +1,4 @@
+# Shared judge block: judge the bot's LLM text with GPT-4o.
+modality: text
+eval:
+  factory: harness.llm.openai
