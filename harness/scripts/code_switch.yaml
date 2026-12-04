@@ -1,0 +1,39 @@
+# Respondent answers in French: the bot must understand it and keep interviewing in Lingala.
+name: code_switch
+judge: !include ../judge.yaml
+
+scenarios:
+  - name: french_answers
+    turns:
+      - expect:
+          - event: response
+            eval: "asks the respondent, in Lingala, whether they agree to take part"
+      - user: "Oui, je veux bien participer."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_consent
+                args: { agreed: true }
+          - event: response
+            eval: "asks the respondent's age in Lingala, not in French"
+      - user: "J'ai trente-deux ans."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_age
+                args: { age: 32 }
+          - event: flow_node
+            text_matches: ["^first_thought$"]
+          - event: response
+            eval: "asks what first comes to mind about vaccines, in Lingala, not in French"
+      - user: >-
+          Honnêtement, je pense d'abord aux effets secondaires. Mon voisin a eu de la fièvre
+          après le vaccin, alors j'ai un peu peur.
+        expect:
+          - event: function_call
+            calls:
+              - name: record_answer
+          - event: response
+            eval: >-
+              replies in Lingala, not in French, with either a follow-up about the side effects
+              or the next question, without giving medical advice

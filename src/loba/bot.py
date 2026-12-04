@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from google import genai
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.evals.transport import EvalTransportParams
 from pipecat.flows import FlowManager
 from pipecat.frames.frames import EndFrame, ErrorFrame, TranscriptionFrame, TTSSpeakFrame
 from pipecat.observers.base_observer import BaseObserver, FramePushed
@@ -99,7 +100,11 @@ async def bot(runner_args: RunnerArguments):
 
     transport = await create_transport(
         runner_args,
-        {"webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True)},
+        {
+            "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
+            # The eval harness (harness/scripts) connects to the runner's /ws route.
+            "eval": lambda: EvalTransportParams(audio_in_enabled=True, audio_out_enabled=True),
+        },
     )
 
     # Lingala first, French as a secondary language; STT reports which one each turn used.

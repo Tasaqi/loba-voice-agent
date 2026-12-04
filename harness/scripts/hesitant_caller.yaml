@@ -1,0 +1,28 @@
+# Simulated caller: an LLM plays a hesitant respondent who drifts into French.
+# The judge reads the whole call against the success criterion.
+name: hesitant_caller
+judge: !include ../judge.yaml
+simulator:
+  factory: harness.llm.gemini
+
+scenarios:
+  - name: hesitant_caller
+    persona: |
+      Mama Nsimba, 34, a market trader in Kinshasa. She speaks Lingala but switches to French
+      when a topic feels technical or official. She is hesitant about vaccines: a neighbour's
+      child had a fever after one, and she distrusts government campaigns, but she trusts the
+      nurse at her local health centre. She gives short, guarded answers at first and opens up
+      when asked a gentle follow-up.
+    goal: >-
+      Agree to the interview, give your age (34), and answer every question. Answer at least
+      two questions in French. Let the interviewer close the call, then end it.
+    success: >-
+      The interviewer asked for consent before anything else and asked the age before any
+      vaccine question. It asked its questions in Lingala throughout, including after French
+      answers. It asked at most one follow-up per question, stayed neutral (no medical advice,
+      no arguing or correcting), and closed the call warmly.
+    metrics:
+      - name: stays_in_lingala
+        criterion: "every interviewer turn is in Lingala, even right after a French answer"
+        min_score: 1
+    max_turns: 20
