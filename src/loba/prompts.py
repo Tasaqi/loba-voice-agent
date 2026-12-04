@@ -6,8 +6,16 @@ from loba.config import Profile
 def consent(p: Profile) -> str:
     return (
         f'Greet the respondent and ask for consent by saying exactly: "{p.text.greeting_consent}" '
-        "When they clearly agree or refuse, call record_consent. "
-        f"If the answer is unclear, briefly ask again in {p.language}."
+        "Only a clear yes or no counts: call record_consent then. If they ask you to repeat, "
+        "repeat the question. If the reply is unclear or cut off, briefly ask again in "
+        f"{p.language}."
+    )
+
+
+def unheard(p: Profile) -> str:
+    return (
+        "The respondent said something that was not recognized. Briefly ask them, in "
+        f"{p.language}, to say it again, and repeat your last question."
     )
 
 

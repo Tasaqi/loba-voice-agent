@@ -6,3 +6,5 @@ services:
       - "7860:7860"
     volumes:
       - ./call_records:/app/call_records
+    # A stop ends live calls first; this leaves time to write their records (themes call).
+    stop_grace_period: 45s

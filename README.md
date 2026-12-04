@@ -78,7 +78,8 @@ Menu names can move; the links go straight to each page.
 
 **`ELEVENLABS_VOICE_ID`**
 1. Pick a voice in the [Voice Library](https://elevenlabs.io/app/voice-library) and add it to
-   **My Voices**.
+   **My Voices**. Any voice works: the model, not the voice, speaks Lingala, so the library's
+   language filter (often empty for Lingala) isn't needed. Searching by accent helps.
 2. In **My Voices**, open the voice's menu and copy its **voice ID** into `.env`.
 3. Before a demo, listen to a Lingala line from [`config/lingala.yaml`](config/lingala.yaml) in
    that voice in the ElevenLabs text-to-speech page; voices differ a lot in Lingala.
@@ -87,6 +88,11 @@ Menu names can move; the links go straight to each page.
 
 Open http://localhost:7860/client, start the call and allow the microphone. The agent greets
 you in Lingala. When the call ends, its record is written to `call_records/<call_id>.json`.
+Stopping the container ends live calls first, so their records are still written.
+
+Use `localhost`, not the `http://0.0.0.0:7860` the server prints: browsers allow the microphone
+only on localhost or HTTPS. The first call after a start can take up to about 30 s to connect;
+later calls connect in about a second.
 
 Without Docker: `uv sync`, then `uv run python -m loba.bot`.
 
@@ -140,6 +146,8 @@ labelled `fr`.
 
 **Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
 speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
+If the caller spoke but STT returned no text, the bot asks once, in Lingala, to repeat, instead
+of waiting in silence.
 
 **One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
 model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict
