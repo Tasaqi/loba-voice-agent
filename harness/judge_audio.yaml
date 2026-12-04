@@ -1,0 +1,7 @@
+# Shared judge for audio scenarios: the bot speaks, ElevenLabs transcribes it, GPT-4o judges.
+# A text judge would silence the bot, and with it the latency the bot measures.
+modality: audio
+transcription:
+  factory: harness.voice.transcriber
+eval:
+  factory: harness.llm.openai

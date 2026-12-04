@@ -40,14 +40,26 @@ def test_stages_sum_to_total():
                 "speech_synthesis": 0.3,
                 "pipeline": 0.05,
             }
-        )
+        ),
+        1.2,
     )
     assert (t.endpointing, t.stt, t.llm, t.tts, t.other) == (0.2, 0.15, 0.5, 0.3, 0.05)
     assert t.total == 1.2
 
 
 def test_greeting_is_skipped():
-    assert turn_latency(breakdown({"llm_inference": 1.0}, MeasuredFrom.CLIENT_CONNECTED)) is None
+    assert (
+        turn_latency(breakdown({"llm_inference": 1.0}, MeasuredFrom.CLIENT_CONNECTED), None) is None
+    )
+
+
+def test_turn_reset_mid_way_keeps_its_measured_total():
+    """A late transcript's interruption resets the breakdown: the turn must still count, in full."""
+    partial = breakdown(
+        {"llm_inference": 0.8, "speech_synthesis": 0.1}, MeasuredFrom.CLIENT_CONNECTED
+    )
+    t = turn_latency(partial, 1.5)
+    assert (t.llm, t.tts, t.other, t.total) == (0.8, 0.1, 0.6, 1.5)
 
 
 def test_summarize_percentiles():

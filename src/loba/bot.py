@@ -9,6 +9,8 @@ import aiohttp
 from dotenv import load_dotenv
 from loguru import logger
 from openai import AsyncOpenAI
+from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.evals.transport import EvalTransportParams
 from pipecat.flows import FlowManager
@@ -33,11 +35,11 @@ from pipecat.processors.aggregators.llm_response_universal import (
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
-from pipecat.services.elevenlabs.tts import ElevenLabsHttpTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import TransportParams
 from pipecat.turns.empty_user_turn import EmptyUserTurnConfig
 from pipecat.turns.user_start import MinWordsUserTurnStartStrategy
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
@@ -47,10 +49,13 @@ from loba.flow import Interview
 from loba.metrics import summarize, turn_latency
 from loba.record import CallRecord, Turn, write_record
 from loba.themes import extract_themes
+from loba.tts import CachedLinesTTS
 
 load_dotenv()
 
 # Strongest published Lingala results (IrokoBench); see docs/details.md, Provider choice.
+# GPT-4.1-mini was tried in the call for speed: no lower P95, and it misread Lingala (a "yes"
+# recorded as "no", 16 read as 15).
 LLM_MODEL = "gpt-4o"
 
 REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
@@ -190,11 +195,17 @@ async def bot(runner_args: RunnerArguments):
     # HTTP, one request per sentence. The streaming options for Eleven v3/v4 (the families with
     # Lingala) proved unreliable: the WebSocket TTS rejects them, and Text-to-Dialogue sometimes
     # ended a context with no audio, mostly after an interruption, which ended the call.
+    # Scripted lines replay from tts_cache/ after their first call: no TTS round trip.
     http = aiohttp.ClientSession()
-    tts = ElevenLabsHttpTTSService(
+    tts = CachedLinesTTS(
+        scripted=[
+            *profile.text.model_dump().values(),
+            *(line for q in profile.questions for line in (q.text, q.follow_up)),
+        ],
+        cache_dir="tts_cache",
         api_key=env["ELEVENLABS_API_KEY"],
         aiohttp_session=http,
-        settings=ElevenLabsHttpTTSService.Settings(
+        settings=CachedLinesTTS.Settings(
             model=profile.tts_model,
             voice=env["ELEVENLABS_VOICE_ID"],
             language=profile.language_code,
@@ -207,7 +218,14 @@ async def bot(runner_args: RunnerArguments):
             vad_analyzer=SileroVADAnalyzer(),
             # Interrupting the bot takes a few words, so backchannels don't cut it off.
             user_turn_strategies=UserTurnStrategies(
-                start=[MinWordsUserTurnStartStrategy(min_words=profile.min_words_interrupt)]
+                start=[MinWordsUserTurnStartStrategy(min_words=profile.min_words_interrupt)],
+                stop=[
+                    TurnAnalyzerUserTurnStopStrategy(
+                        turn_analyzer=LocalSmartTurnAnalyzerV3(
+                            params=SmartTurnParams(stop_secs=profile.max_turn_wait_secs)
+                        )
+                    )
+                ],
             ),
             # Speech STT could not transcribe gets one "please repeat", never silence.
             empty_user_turn=EmptyUserTurnConfig(idle_prompt=prompts.unheard(profile)),
@@ -237,9 +255,16 @@ async def bot(runner_args: RunnerArguments):
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     flow_manager = FlowManager(worker=worker, llm=llm, context_aggregator=aggregators)
 
+    # The observer reports a turn's measured total, then its breakdown, back to back.
+    measured: list[float] = []
+
+    @latency.event_handler("on_latency_measured")
+    async def on_latency_measured(observer, secs):
+        measured.append(secs)
+
     @latency.event_handler("on_latency_breakdown")
     async def on_latency_breakdown(observer, breakdown):
-        if turn := turn_latency(breakdown):
+        if turn := turn_latency(breakdown, measured.pop() if measured else None):
             record.latency.append(turn)
 
     @user_aggregator.event_handler("on_user_turn_stopped")

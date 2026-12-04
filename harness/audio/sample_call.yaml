@@ -1,0 +1,35 @@
+# A full voice call with a simulated caller; its record is samples/sample_call.json.
+# GPT-4o plays the caller and reacts to what the bot really asks, so the bot's own follow-up
+# decisions never put the call out of step. A simulated caller never talks over the bot:
+# interruption.yaml covers that.
+name: sample_call
+user: !include ../user_audio.yaml
+judge: !include ../judge_audio.yaml
+simulator:
+  factory: harness.llm.openai
+
+scenarios:
+  - name: sample_call
+    persona: |
+      Papa Mbuyi, 41, a taxi driver in Kinshasa. He mixes Lingala and French in the same
+      sentence, as people in Kinshasa do, and switches fully to French for official topics.
+      He trusts the nurses at his local health centre, but a neighbour's child had a strong
+      fever after a vaccine, and his wife's opinion weighs on his decisions.
+    goal: >-
+      Agree to the interview with a short "Ee" in Lingala, then give your age as a number in
+      French ("j'ai quarante et un ans"). Answer every question in one or two sentences, at
+      least one fully in French and at least one mostly in Lingala. If the interviewer only
+      says "Matondi", wait for the next question. There are four questions: your first thought
+      about vaccines, trust in vaccines at the hospital, your worries, and who influences your
+      decision. Never say goodbye or end the call yourself: wait until the interviewer has
+      asked all four and said goodbye ("Tikala malamu").
+    success: >-
+      The interviewer asked for consent and the age before any vaccine question, asked all four
+      interview questions in Lingala, at most one follow-up per question, and closed the call
+      by thanking the respondent.
+    metrics:
+      # The slowest reply, from the bot hearing the caller stop to its first audio. Excludes the
+      # end-of-turn wait; python -m harness.check_latency checks the full voice-to-voice P95.
+      - measure: latency
+        max_value: 2.0
+    max_turns: 20

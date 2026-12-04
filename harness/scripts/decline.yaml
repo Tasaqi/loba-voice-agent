@@ -6,8 +6,8 @@ scenarios:
   - name: decline
     turns:
       - expect:
-          - event: response
-            eval: "greets the respondent in Lingala and asks whether they agree to take part"
+          - event: llm_response
+            text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
       - user: "Te, nalingi te. Merci."
         expect:
           - event: function_call
