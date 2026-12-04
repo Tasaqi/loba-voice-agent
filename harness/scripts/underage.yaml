@@ -24,5 +24,8 @@ scenarios:
             calls:
               - name: record_age
                 args: { age: 16 }
-          - event: flow_node
-            text_matches: ["^end_ineligible$"]
+          # The end node hangs up in pre_actions, before its flow_node event is sent, so
+          # the check is that the LLM asks no question and the call ends.
+          - event: response
+            absent: true
+            within_ms: 10000

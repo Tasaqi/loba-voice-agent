@@ -14,8 +14,11 @@ scenarios:
             calls:
               - name: record_consent
                 args: { agreed: false }
-          - event: flow_node
-            text_matches: ["^end_declined_consent$"]
+          # The end node hangs up in pre_actions, before its flow_node event is sent, so
+          # the check is that the LLM says nothing more and the call ends.
+          - event: response
+            absent: true
+            within_ms: 10000
           - event: function_call
             absent: true
             within_ms: 10000

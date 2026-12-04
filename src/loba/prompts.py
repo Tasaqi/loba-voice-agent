@@ -12,11 +12,12 @@ def consent(p: Profile) -> str:
 
 
 def age(p: Profile, reask: bool) -> str:
-    lead = "Their age was unclear. Politely ask again" if reask else "Ask"
+    lead = "Their age was unclear. Politely ask again" if reask else "Thank them briefly, then ask"
     return (
         f'{lead}, saying: "{p.text.ask_age}" '
-        "When they answer, call record_age with their age in years, or -1 if no clear age "
-        "was given. Do not comment on whether they qualify."
+        "When they reply, call record_age with their age in years. If they give no clear number, "
+        "including when they are unsure or ask you to repeat, call record_age with -1: never ask "
+        "again on your own. Do not comment on whether they qualify."
     )
 
 

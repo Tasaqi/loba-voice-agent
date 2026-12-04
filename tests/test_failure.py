@@ -1,9 +1,9 @@
 """Graceful failure: a provider error ends the call with an apology, never silence."""
 
 import json
-from types import SimpleNamespace
 
 from pipecat.frames.frames import EndFrame, TTSSpeakFrame
+from test_record import fake_client  # pytest puts tests/ on sys.path
 
 from loba.bot import finish_record, on_provider_error
 from loba.config import DEFAULT_PROFILE, load_profile
@@ -20,12 +20,8 @@ class FakeWorker:
         self.frames.extend(frames)
 
 
-def fake_themes_client(reply: str):
-    async def generate_content(**kwargs):
-        return SimpleNamespace(text=reply)
-
-    models = SimpleNamespace(generate_content=generate_content)
-    return SimpleNamespace(aio=SimpleNamespace(models=models))
+def fake_themes_client(themes: list[str]):
+    return fake_client(json.dumps({"themes": themes}))
 
 
 async def test_error_apologises_and_ends_once():
@@ -41,7 +37,7 @@ async def test_error_apologises_and_ends_once():
 async def test_finish_keeps_provider_error_outcome(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     record = CallRecord(profile="Lingala", outcome="provider_error")
-    await finish_record(record, {"outcome": "completed"}, fake_themes_client("[]"))
+    await finish_record(record, {"outcome": "completed"}, fake_themes_client([]))
     assert record.outcome == "provider_error"
 
 
@@ -49,7 +45,7 @@ async def test_finish_fills_record_from_flow_state(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     record = CallRecord(profile="Lingala")
     state = {"outcome": "completed", "consent": True, "age": 30, "answers": {"trust": ["ee"]}}
-    await finish_record(record, state, fake_themes_client(json.dumps(["trust"])))
+    await finish_record(record, state, fake_themes_client(["trust"]))
     saved = CallRecord.model_validate_json(
         (tmp_path / "call_records" / f"{record.call_id}.json").read_text()
     )
@@ -61,5 +57,5 @@ async def test_finish_fills_record_from_flow_state(tmp_path, monkeypatch):
 async def test_finish_without_flow_state_is_disconnected(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     record = CallRecord(profile="Lingala")
-    await finish_record(record, {}, fake_themes_client("[]"))
+    await finish_record(record, {}, fake_themes_client([]))
     assert record.outcome == "disconnected"

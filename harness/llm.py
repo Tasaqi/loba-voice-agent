@@ -1,17 +1,17 @@
-"""Gemini for the eval judge and the simulated caller, so evals need no local Ollama.
+"""GPT-4o for the eval judge and the simulated caller, so evals need no local Ollama.
 
-Scenario files point here with `factory: harness.llm.gemini`.
+Scenario files point here with `factory: harness.llm.openai`.
 """
 
 import os
 
-from pipecat.services.google.llm import GoogleLLMService
+from pipecat.services.openai.llm import OpenAILLMService
 
-from loba.bot import GEMINI_MODEL
+from loba.bot import LLM_MODEL
 
 
-def gemini(config: dict) -> GoogleLLMService:
-    return GoogleLLMService(
-        api_key=os.environ["GOOGLE_API_KEY"],
-        settings=GoogleLLMService.Settings(model=config.get("model", GEMINI_MODEL)),
+def openai(config: dict) -> OpenAILLMService:
+    return OpenAILLMService(
+        api_key=os.environ["OPENAI_API_KEY"],
+        settings=OpenAILLMService.Settings(model=config.get("model", LLM_MODEL)),
     )

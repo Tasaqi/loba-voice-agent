@@ -17,23 +17,26 @@ def test_record_round_trips(tmp_path):
 
 
 def fake_client(reply=None, error=None):
-    async def generate_content(**kwargs):
+    """Stands in for openai.AsyncOpenAI: chat.completions.create returns reply as content."""
+
+    async def create(**kwargs):
         if error:
             raise error
-        return SimpleNamespace(text=reply)
+        message = SimpleNamespace(content=reply)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
-    models = SimpleNamespace(generate_content=generate_content)
-    return SimpleNamespace(aio=SimpleNamespace(models=models))
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
 
 async def test_themes_parsed():
-    client = fake_client(json.dumps(["trust in nurses", "side effects"]))
+    client = fake_client(json.dumps({"themes": ["trust in nurses", "side effects"]}))
     assert await extract_themes({"q": ["a"]}, client, "m") == ["trust in nurses", "side effects"]
 
 
 async def test_themes_empty_on_error():
     assert await extract_themes({"q": ["a"]}, fake_client(error=TimeoutError()), "m") == []
-    assert await extract_themes({"q": ["a"]}, fake_client('{"not": "a list"}'), "m") == []
+    assert await extract_themes({"q": ["a"]}, fake_client('{"themes": "not a list"}'), "m") == []
+    assert await extract_themes({"q": ["a"]}, fake_client("[]"), "m") == []
 
 
 async def test_themes_skip_llm_without_answers():

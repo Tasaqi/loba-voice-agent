@@ -3,7 +3,7 @@
 name: hesitant_caller
 judge: !include ../judge.yaml
 simulator:
-  factory: harness.llm.gemini
+  factory: harness.llm.openai
 
 scenarios:
   - name: hesitant_caller

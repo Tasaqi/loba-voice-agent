@@ -1,11 +1,11 @@
-"""Pipecat voice bot: SmallWebRTC, ElevenLabs STT/TTS, Gemini, and the interview flow."""
+"""Pipecat voice bot: SmallWebRTC, ElevenLabs STT/TTS, GPT-4o, and the interview flow."""
 
 import os
 from datetime import UTC, datetime
 
 from dotenv import load_dotenv
-from google import genai
 from loguru import logger
+from openai import AsyncOpenAI
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.evals.transport import EvalTransportParams
 from pipecat.flows import FlowManager
@@ -23,7 +23,7 @@ from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
-from pipecat.services.google.llm import GoogleLLMService
+from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import TransportParams
 from pipecat.turns.user_start import MinWordsUserTurnStartStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
@@ -37,9 +37,10 @@ from loba.themes import extract_themes
 
 load_dotenv()
 
-GEMINI_MODEL = "gemini-3.6-flash"
+# Strongest published Lingala results (IrokoBench); see README, Provider choice.
+LLM_MODEL = "gpt-4o"
 
-REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "GOOGLE_API_KEY")
+REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
 
 
 def require_env() -> dict[str, str]:
@@ -87,7 +88,7 @@ async def finish_record(record: CallRecord, state: dict, themes_client) -> None:
     record.age = state.get("age")
     record.answers = state.get("answers", {})
     record.latency_summary = summarize(record.latency)
-    record.themes = await extract_themes(record.answers, themes_client, GEMINI_MODEL)
+    record.themes = await extract_themes(record.answers, themes_client, LLM_MODEL)
     record.ended_at = datetime.now(UTC)
     logger.info(f"Call record written to {write_record(record)}")
 
@@ -117,11 +118,11 @@ async def bot(runner_args: RunnerArguments):
         ),
     )
     # No system instruction here: each Flows node's role_message sets it.
-    llm = GoogleLLMService(
-        api_key=env["GOOGLE_API_KEY"],
-        settings=GoogleLLMService.Settings(model=GEMINI_MODEL),
+    llm = OpenAILLMService(
+        api_key=env["OPENAI_API_KEY"],
+        settings=OpenAILLMService.Settings(model=LLM_MODEL),
     )
-    # Eleven v3 (the only ElevenLabs family with Lingala) streams only via Text-to-Dialogue.
+    # Eleven v3/v4 (the families with Lingala) stream only via the Text-to-Dialogue endpoint.
     tts = ElevenLabsDialogueTTSService(
         api_key=env["ELEVENLABS_API_KEY"],
         settings=ElevenLabsDialogueTTSService.Settings(
@@ -200,7 +201,9 @@ async def bot(runner_args: RunnerArguments):
 
     await runner.add_workers(worker)
     await runner.run()
-    await finish_record(record, flow_manager.state, genai.Client(api_key=env["GOOGLE_API_KEY"]))
+    # Short timeout: the record is written only after themes, even when OpenAI is down.
+    themes_client = AsyncOpenAI(api_key=env["OPENAI_API_KEY"], timeout=15, max_retries=1)
+    await finish_record(record, flow_manager.state, themes_client)
 
 
 if __name__ == "__main__":
