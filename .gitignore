@@ -223,7 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Project
-call_records/
+call_records/*
+!call_records/.gitkeep
 *.wav
 !samples/*.wav
 .cache/

@@ -38,8 +38,8 @@ text:
     Mbote! Nkombo na ngai Loba. Nazali kosala ankete mokuse mpo na koyeba makanisi ya
     bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na
     sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?
-  # Merci. Quel âge avez-vous ?
-  ask_age: Matondi. Ozali na mibu boni?
+  # Quel âge avez-vous ?
+  ask_age: Ozali na mibu boni?
   # D'accord, merci pour votre temps. Au revoir !
   declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
   # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !

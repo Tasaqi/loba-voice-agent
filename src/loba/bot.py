@@ -201,7 +201,9 @@ async def bot(runner_args: RunnerArguments):
 
     await runner.add_workers(worker)
     await runner.run()
-    await finish_record(record, flow_manager.state, AsyncOpenAI(api_key=env["OPENAI_API_KEY"]))
+    # Short timeout: the record is written only after themes, even when OpenAI is down.
+    themes_client = AsyncOpenAI(api_key=env["OPENAI_API_KEY"], timeout=15, max_retries=1)
+    await finish_record(record, flow_manager.state, themes_client)
 
 
 if __name__ == "__main__":

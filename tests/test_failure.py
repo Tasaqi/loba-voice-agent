@@ -1,9 +1,9 @@
 """Graceful failure: a provider error ends the call with an apology, never silence."""
 
 import json
-from types import SimpleNamespace
 
 from pipecat.frames.frames import EndFrame, TTSSpeakFrame
+from test_record import fake_client  # pytest puts tests/ on sys.path
 
 from loba.bot import finish_record, on_provider_error
 from loba.config import DEFAULT_PROFILE, load_profile
@@ -21,13 +21,7 @@ class FakeWorker:
 
 
 def fake_themes_client(themes: list[str]):
-    """Stands in for openai.AsyncOpenAI, replying with these themes."""
-
-    async def create(**kwargs):
-        message = SimpleNamespace(content=json.dumps({"themes": themes}))
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    return fake_client(json.dumps({"themes": themes}))
 
 
 async def test_error_apologises_and_ends_once():

@@ -130,11 +130,13 @@ lets code enforce the interview rules between turns, and makes per-stage latency
 
 **Pipecat Flows for the interview.** Each step (consent, age, each question, close) is a node with
 its own prompt and functions. The LLM fills in function arguments; [`flow.py`](src/loba/flow.py)
-picks the next node with plain rules that are unit-tested. Consent, the 18+ screen and the
-follow-up cap cannot be talked around.
+picks the next node with plain rules that are unit-tested. Consent, the 18+ screen, the age
+retry and the follow-up cap are decided in code, not by the LLM.
 
 **Code-switching on one engine.** STT runs with Lingala as the primary language and French as a
 secondary one, and reports the detected language of each turn; the call record keeps it.
+Detection only picks between the two, so a turn in another language (English, say) is
+labelled `fr`.
 
 **Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
 speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
