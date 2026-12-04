@@ -26,6 +26,9 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
+evals = [
+    "pipecat-ai[evals]>=1.17.0",
+]
 
 [tool.ruff]
 line-length = 100

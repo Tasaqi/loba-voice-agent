@@ -106,8 +106,8 @@ cap, and a provider error ends the call with an apology and a `provider_error` r
 The evals use Pipecat's eval tool against the running bot (keys needed; GPT-4o is the judge):
 
 ```sh
-uv run python -m loba.bot                              # terminal 1
-uv run python -m pipecat.evals run harness/scripts     # terminal 2
+uv run python -m loba.bot                                         # terminal 1
+uv run --group evals python -m pipecat.evals run harness/scripts  # terminal 2
 ```
 
 | Scenario | Kind | Checks |

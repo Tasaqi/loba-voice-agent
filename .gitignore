@@ -229,3 +229,4 @@ call_records/*
 !samples/*.wav
 .cache/
 *.onnx
+*.conversation.json
