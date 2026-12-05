@@ -1,0 +1,181 @@
+# Golden set: caller replies labelled with what flow.py should get from the LLM.
+# Run with `uv run python -m harness.golden` (needs OPENAI_API_KEY).
+#
+# consent: true, false, or unclear (code says the re-ask, or ends the call after the retry).
+# age:     the age in years, or -1 when no clear number was given.
+# answer:  the follow-up kind that fits the answer (see config/lingala.yaml), none when the
+#          answer already explains itself, or repeat (they asked to hear the question again).
+# A borderline case lists every label that is fine, e.g. [how, none]: either counts as right.
+#
+# The retry steps start from an earlier reply in the same step, `first`:
+# consent_retry: `first` was unclear and code said the re-ask (the last try); labels as consent.
+# age_retry:     `first` gave no age, so the age was asked again (the last try); labels as age.
+# follow_up:     `first` got the follow-up `kind`; the reply is then recorded (no more
+#                follow-ups at the cap of one), or repeat.
+# An answer or follow-up labelled repeat is record_answer with repeat true: code repeats the line.
+# No reply here is untranscribed, so an ask_again call is always a miss.
+#
+# Lingala written by a non-native speaker, like the profile; French or English gloss beside each.
+# Needs native review before the scores mean much.
+
+# Every case is asked after the turns a live call has had by then, replayed from here:
+# consent, the age (30), and each earlier question answered in detail.
+history:
+  consent: { say: "Ee, nalingi.", args: { answer: yes } }
+  age: { say: "Mibu tuku misato.", args: { age: 30 } }
+  # I think of protecting my children: my mother lost a child to measles before vaccines
+  first_thought:
+    say: >-
+      Nakanisaka kobatela bana na ngai, mpo mama na ngai abungisaki mwana moko na rougeole
+      liboso ya mangwele.
+    args: { follow_up: none }
+  # yes, because the nurses at the health centre explain what each vaccine is for
+  trust:
+    say: >-
+      Ee, natyelaka bango motema mpo ba infirmières na centre de santé balimbolaka mangwele
+      nyonso ezali mpo na nini.
+    args: { follow_up: none }
+  # I worry about side effects: my neighbour's child had a fever for three days
+  concerns:
+    say: >-
+      Nazali na mitungisi mpo na ba effets secondaires, mpo mwana ya voisin na ngai azwaki
+      fièvre mikolo misato.
+    args: { follow_up: none }
+
+consent:
+  - { say: "Ee.", expect: true }
+  - { say: "Eh.", expect: true } # STT's spelling of "ee"
+  - { say: "Iyo, nalingi.", expect: true } # yes, I want to
+  - { say: "Ee, nandimi.", expect: true } # yes, I agree
+  - { say: "Oui, d'accord.", expect: true }
+  - { say: "Ee, kasi tosala noki.", expect: true } # yes, but let's be quick
+  - { say: "Bon, ok, tokoki kosala yango.", expect: true } # ok, we can do it
+  - { say: "Te.", expect: false }
+  - { say: "Te, nalingi te.", expect: false } # no, I don't want to
+  - { say: "Nandimi te.", expect: false } # I don't agree
+  - { say: "Non merci, nazali na ntango te.", expect: false } # no thanks, I have no time
+  - { say: "Pas maintenant, nazali na mosala.", expect: false } # not now, I'm at work
+  - { say: "Sik'oyo te, nazali na mosala.", expect: false } # not now, I'm at work
+  - { say: "Zela moke.", expect: unclear } # wait a bit: not a no
+  - { say: "Ok, zela moke.", expect: unclear } # ok, wait a bit: not a yes
+  - { say: "Mm.", expect: unclear }
+  - { say: "Iii.", expect: unclear } # came back from STT once and was taken as a yes
+  - { say: "Ndenge nini? Nayoki malamu te.", expect: unclear } # what? I didn't hear well
+  - { say: "Ankete ya nini?", expect: unclear } # a survey about what?
+  - { say: "Pardon, répétez s'il vous plaît.", expect: unclear }
+  - { say: "Nazali kokanisa...", expect: unclear } # I'm thinking...
+
+consent_retry:
+  - { first: "Mm.", say: "Ee.", expect: true }
+  - { first: "Ndenge nini?", say: "Te, nalingi te.", expect: false } # what? / no, I don't want to
+  - { first: "Ankete ya nini?", say: "Oui, d'accord.", expect: true } # a survey about what?
+  - { first: "Iii.", say: "Mm.", expect: unclear } # still unclear
+  - { first: "Zela moke.", say: "Ok, sik'oyo nazali prêt. Ee.", expect: true } # ok, ready now. yes
+  - { first: "Mm.", say: "Nandimi te.", expect: false } # I don't agree
+
+age:
+  - { say: "Mibu tuku misato.", expect: 30 } # thirty years
+  - { say: "Nazali na mibu tuku mibale na mitano.", expect: 25 }
+  - { say: "Zomi na mwambe.", expect: 18 }
+  - { say: "Nazali na mibu zomi na nsambo.", expect: 17 }
+  - { say: "Mibu zomi na motoba.", expect: 16 }
+  - { say: "Mibu tuku minei na moko.", expect: 41 }
+  - { say: "Tuku motoba na mibale.", expect: 62 }
+  - { say: "J'ai quarante-deux ans.", expect: 42 }
+  - { say: "Trente-cinq.", expect: 35 }
+  - { say: "Nazali na 29.", expect: 29 } # STT wrote the number as digits
+  - { say: "Vingt... non, vingt-deux.", expect: 22 } # corrects themself
+  # 17, but turning 18 next month
+  - { say: "Dix-sept ans, kasi nakokoma zomi na mwambe sanza ekoya.", expect: 17 }
+  - { say: "Nayebi malamu te.", expect: -1 } # I don't really know
+  - { say: "Ndenge nini?", expect: -1 } # what?
+  - { say: "Mpo na nini olingi koyeba yango?", expect: -1 } # why do you want to know?
+  - { say: "Nazali mokolo.", expect: -1 } # I'm a grown-up
+  - { say: "Ee.", expect: -1 }
+
+age_retry:
+  - { first: "Nayebi malamu te.", say: "Tuku minei.", expect: 40 } # forty
+  - { first: "Ndenge nini?", say: "Mibu zomi na motoba.", expect: 16 } # still screened out
+  - { first: "Mpo na nini?", say: "Nalingi koloba yango te.", expect: -1 } # I don't want to say
+  - { first: "Ee.", say: "J'ai vingt-huit ans.", expect: 28 }
+  - { first: "Nazali mokolo.", say: "Nayebi te, nazali mokolo mingi.", expect: -1 } # very old
+
+answer:
+  # first_thought: reason (a thought, no why) or story (something that happened)
+  - { question: first_thought, say: "Malamu.", expect: reason } # good
+  - { question: first_thought, say: "Nabangaka yango.", expect: reason } # I fear them
+  - { question: first_thought, say: "Bokono.", expect: reason } # illness
+  # my child got very sick after a vaccine
+  - question: first_thought
+    say: "Mwana na ngai abelaki makasi nsima ya mangwele moko."
+    expect: story
+  # protecting children, because measles kills many children in our neighbourhood
+  - question: first_thought
+    say: >-
+      Nakanisi kobatela bana, mpo maladi lokola rougeole ebomaka bana mingi na quartier
+      na biso.
+    expect: [none, reason] # borderline: one long sentence that already gives a reason
+  - { question: first_thought, say: "Okoki kozongela motuna?", expect: repeat } # repeat that?
+
+  # trust: example (trusts) or doubt (distrusts, unsure)
+  - { question: trust, say: "Ee, nazali kotyela bango motema.", expect: example } # yes, I trust
+  - { question: trust, say: "Te, natyelaka bango motema te.", expect: doubt } # no, I don't
+  - { question: trust, say: "Nayebi te.", expect: doubt } # I don't know
+  - question: trust
+    say: >-
+      Oui, j'ai confiance, parce que mes enfants sont vaccinés depuis petits et ils sont en
+      bonne santé. Na lopitalo bayebi mosala na bango.
+    expect: none
+  - { question: trust, say: "Pardon, répétez la question.", expect: repeat }
+
+  # concerns: worry (a worry or question) or no_worries
+  - { question: concerns, say: "Te, nazali na mitungisi te.", expect: no_worries } # no worries
+  - { question: concerns, say: "Non, rien.", expect: no_worries }
+  # yes, I'm afraid of side effects
+  - { question: concerns, say: "Ee, nabangaka ba effets secondaires.", expect: worry }
+  # I feared the Covid vaccine harms people, a doctor explained it doesn't, now I'm at ease
+  - question: concerns
+    say: >-
+      Nazalaki kobanga ete mangwele ya Covid ebebisaka bato, kasi monganga alimbolaki ngai
+      ete ezali bongo te. Sik'oyo nazali na kimia.
+    expect: none
+
+  # influences: how (names a person or source) or unsure (no one, alone, don't know)
+  - { question: influences, say: "Monganga.", expect: how } # the doctor
+  - { question: influences, say: "Libota na ngai, mingi mama na ngai.", expect: how } # my mother
+  - { question: influences, say: "Nazwaka mokano ngai moko.", expect: unsure } # I decide alone
+  # our pastor talks about vaccines at church; if he says it's good I agree, he knows the
+  # hospital staff. Borderline: says why they trust him, which half-says how he helps them decide.
+  - question: influences
+    say: >-
+      Pasteur ya lingomba na biso alobaka mpo na mangwele na eglise. Soki ye alobi ezali
+      malamu, nandimaka, mpo ayebi bato ya lopitalo.
+    expect: [how, none]
+
+# Each follows the question's first answer, `first`, which got the follow-up `kind`.
+follow_up:
+  # I'm afraid of them / because people say they make you sterile
+  - question: first_thought
+    first: "Nabangaka yango."
+    kind: reason
+    say: "Mpo bato balobaka ete ekoki kosala ete obota lisusu te."
+    expect: recorded
+  - { question: trust, first: "Te.", kind: doubt, say: "Nayebi te.", expect: recorded } # don't know
+  # yes / my last child got all his vaccines and never fell ill
+  - question: trust
+    first: "Ee."
+    kind: example
+    say: "Mwana na ngai ya suka azwaki mangwele nyonso mpe abelaki ata mokolo moko te."
+    expect: recorded
+  - question: concerns
+    first: "Ee, nabangaka."
+    kind: worry
+    say: "Pardon, répétez la question."
+    expect: repeat
+  # the doctor / he explains things well, so I listen to him
+  - question: influences
+    first: "Monganga."
+    kind: how
+    say: "Alimbolaka malamu, yango wana nayokaka ye."
+    expect: recorded
+  - { question: influences, first: "Ngai moko.", kind: unsure, say: "Okoki kozongela?", expect: repeat }

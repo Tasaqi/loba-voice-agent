@@ -23,6 +23,8 @@ min_words_interrupt: 3
 # speaker who pauses mid-thought.
 max_turn_wait_secs: 0.8
 
+# Unclear consent replies re-asked this many times before the call ends.
+max_consent_retries: 1
 # Unclear age answers re-asked this many times before the call ends.
 max_age_retries: 1
 # Follow-up questions allowed per interview question.
@@ -32,8 +34,10 @@ max_follow_ups: 1
 # A lone sound counts as unclear: "Iii" once came back from STT and was taken as consent.
 consent_hint: >-
   Yes in Lingala: "ee", "iyo", "nandimi", "nalingi"; STT may write "ee" as "eh" or "é".
-  No: "te", "nandimi te", "nalingi te". French "oui" or "non" also counts. A lone sound that
-  is none of these, such as "i" or "mm", is unclear.
+  No: "te", "nandimi te", "nalingi te". Putting it off, such as "sik'oyo te" or "pas
+  maintenant" (not now), is a no; asking to wait a moment, such as "zela moke", is unclear.
+  French "oui" or "non" also counts, and "ok" or "d'accord" is a yes unless they also ask to
+  wait. A lone sound that is none of these, such as "i" or "mm", is unclear.
 age_hint: >-
   Lingala numbers: moko 1, mibale 2, misato 3, minei 4, mitano 5, motoba 6, nsambo 7,
   mwambe 8, libwa 9, zomi 10; tens are "tuku" plus a unit (tuku mibale 20, tuku misato 30)
@@ -128,7 +132,7 @@ questions:
       lingomba, to basango?
     follow_ups:
       how:
-        when: They name a person or a source.
+        when: They name a person or a source but not how it helps them decide.
         # Comment cette personne ou cette chose vous aide-t-elle à décider ?
         text: Ndenge nini moto to likambo yango esalisaka yo kozwa mokano?
       unsure:

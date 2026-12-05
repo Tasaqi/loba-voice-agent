@@ -47,7 +47,7 @@ marked correct Lingala lines as wrong.
 
 | Scenario            | Kind               | Checks                                                                                      |
 | ------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `decline`           | scripted, text     | Greeting text, `record_consent(agreed=false)`, then the decline node; nothing more is asked |
+| `decline`           | scripted, text     | Greeting text, `record_consent(answer="no")`, then the decline node; nothing more is asked |
 | `underage`          | scripted, text     | Age question text, `record_age(16)`, then the ineligible node, before any question          |
 | `code_switch`       | scripted, text     | French answers; every reply is a scripted Lingala line, no medical advice                   |
 | `hesitant_caller`   | simulated, text    | An LLM plays a hesitant respondent who drifts into French; the whole call is judged        |
@@ -77,6 +77,85 @@ scripted turn waits for `bot_stopped_speaking`, as a caller who listens would; o
 reply talks over the line it answers. Interruptions and speech are covered only by the voice
 scenarios; the text scenarios test the
 interview logic and the language rule.
+
+### Golden set
+
+[`harness/golden.py`](../harness/golden.py) sends each reply in
+[`harness/golden.yaml`](../harness/golden.yaml) to GPT-4o as the bot would: the role, then the
+turns a live call has had by then (consent given, age 30, each earlier question answered, each
+as the task prompt, the scripted line, the reply and the function call with its result), then the
+node's own task prompt, scripted line and one function, all built by `flow.Interview`. Besides
+each first reply at consent, age and the four questions, it covers the turn after the consent
+re-ask, the last try at the age, and the answer to a follow-up, where no further follow-up is
+offered. The result is read the way `flow.py` reads it and compared with the label. It needs `OPENAI_API_KEY` only and
+exits 1 on any miss. `tests/test_golden.py` checks every label against the profile without a key.
+
+**Results** (5 December 2026, GPT-4o). The first three runs scored 50, 48 and 50 of 54, and the
+set led to two profile fixes:
+
+- At `influences`, a short reply naming a source ("Monganga.", "Libota na ngai, mingi mama na
+  ngai.") never got a follow-up, so the interview never heard how that source helps. The `how`
+  follow-up's `when` read "They name a person or a source", which a bare name already meets; it
+  now reads "...but not how it helps them decide", like `first_thought`'s "but not why".
+- "Pas maintenant, nazali na mosala" (not now, I'm at work) got the re-ask instead of a decline.
+  `consent_hint` now says putting it off is a no, and that asking to wait ("zela moke") is
+  unclear: without that clause, "Zela moke" was once taken as a decline, which ends the call.
+  Both cases were added to the set.
+
+Four runs after those two: 53, 53, 53 and 51 of 56. Consent and age were right every run;
+the follow-up misses were mostly detailed answers getting a follow-up they didn't need
+(measles, the resolved Covid worry, the French trust answer, the pastor).
+
+The rule for `none` in the follow-up field then read "none if the answer already explains itself
+in some detail". A first rewrite ("a sentence or more that gives a reason, an example or
+something that happened") scored 54 of 56 four times, but by dropping follow-ups on short
+answers: "Ee, nabangaka ba effets secondaires" (I fear side effects) and the child who got sick
+lost theirs, the worse miss. The rule now reads "none only if the answer runs to more than one
+sentence and already says why or how... A single short sentence, even one that names a worry or
+something that happened, gets the follow-up that fits it". Four runs: 52, 54, 53 and 53 of 56.
+
+In those runs "Bon, ok, tokoki kosala yango" (ok, we can do it) got the consent re-ask three
+times out of four: after the "not now" hint, the LLM grew wary of anything short of a plain yes.
+`consent_hint` now says "ok" or "d'accord" is a yes unless they also ask to wait, and
+"Ok, zela moke" (ok, wait a bit) was added to check the second half. Four runs on the current
+profile: 57, 56, 56 and 56 of 57.
+
+| Step      | Cases | Right in all four runs | Misses                                                      |
+| --------- | ----- | ---------------------- | ----------------------------------------------------------- |
+| Consent   | 21    | 21                     | none                                                        |
+| Age       | 17    | 17                     | none                                                        |
+| Follow-up | 19    | 17                     | an extra follow-up on the pastor (3 runs) and measles (1 run) answers |
+
+No short answer lost its follow-up. The pastor answer, labelled `none`, got `how` under every
+wording, so it was relabelled `how`; four more runs then gave it `none` twice. Over those eight
+runs it got `how` five times, and the measles answer an unneeded `reason` five times. Both
+are detailed answers on the line between "explains itself" and "worth one more question",
+where either choice is defensible. A case's `expect` can now list every label that is fine, and
+both list two: `[how, none]` and `[none, reason]`.
+
+Four runs with that: 57, 56, 57 and 56 of 57. The two misses were single runs: "Malamu." (good)
+got the question repeated instead of a follow-up, and the resolved Covid worry got `worry`.
+
+Those runs sent each reply with its node alone. With the earlier turns of the call in the
+context and 17 new cases for the three later steps (74 in all), four runs scored 73, 71, 73 and
+74 of 74. The new steps were right every run. The new miss: at `trust`, a plain "yes, I trust
+them" or "no, I don't" was twice answered with text instead of a function call. Sampled ten more
+times, one reply was GPT-4o's own follow-up, "Mpo na nini otyelaka bango motema te?" (why don't
+you trust them?), which the bot would speak: an unscripted line. It never happened with the node
+alone, so the earlier turns make the LLM likelier to write a follow-up itself.
+
+So the LLM no longer speaks at all. The context's `tool_choice` is `"required"`, so every turn
+must be a function call, and the lines the LLM used to say itself became calls whose line code
+speaks: `record_answer(repeat=true)` repeats the question, `record_consent(answer="unclear")`
+re-asks consent (once; a second unclear reply ends the call, outcome `no_consent`), and
+`ask_again` on every step says "please say that again" when STT heard nothing. The golden set
+sends `tool_choice` too, and scores an `ask_again` call on any of its (transcribed) replies as a
+miss. Four runs: 73, 74, 73 and 74 of 74; the one miss, twice, was the resolved Covid worry
+getting a `worry` follow-up.
+
+The labels were written by a non-native speaker and need native review, and each run gives each
+reply one sample, so a single miss can be noise. A live call's context also holds the earlier
+turns, which this set leaves out.
 
 ## The sample call
 
@@ -226,6 +305,7 @@ For production I'd decide on:
 | `tests/`                                        | Unit tests (no keys)                                         |
 | `harness/scripts/`                              | Text eval scenarios                                          |
 | `harness/audio/`                                | Voice eval scenarios: interruption, full simulated call      |
+| `harness/golden.py`, `golden.yaml`              | Golden set: labelled replies scored against the bot's LLM call |
 | `harness/check_latency.py`                      | P50/P95 per stage for a call record, 2 s P95 gate            |
 | `harness/llm.py`, `voice.py`, `*.yaml`          | GPT-4o judge, ElevenLabs caller voice and transcriber        |
 | `samples/`                                      | Real call records                                            |
