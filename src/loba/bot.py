@@ -5,13 +5,22 @@ import os
 import signal
 from datetime import UTC, datetime
 
+import aiohttp
 from dotenv import load_dotenv
 from loguru import logger
 from openai import AsyncOpenAI
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.evals.transport import EvalTransportParams
 from pipecat.flows import FlowManager
-from pipecat.frames.frames import EndFrame, ErrorFrame, TranscriptionFrame, TTSSpeakFrame
+from pipecat.frames.frames import (
+    BotStartedSpeakingFrame,
+    BotStoppedSpeakingFrame,
+    EndFrame,
+    ErrorFrame,
+    InterruptionFrame,
+    TranscriptionFrame,
+    TTSSpeakFrame,
+)
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
@@ -23,8 +32,8 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
-from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
+from pipecat.services.elevenlabs.tts import ElevenLabsHttpTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import TransportParams
 from pipecat.turns.empty_user_turn import EmptyUserTurnConfig
@@ -41,7 +50,7 @@ from loba.themes import extract_themes
 
 load_dotenv()
 
-# Strongest published Lingala results (IrokoBench); see README, Provider choice.
+# Strongest published Lingala results (IrokoBench); see docs/details.md, Provider choice.
 LLM_MODEL = "gpt-4o"
 
 REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
@@ -95,11 +104,34 @@ class LanguageObserver(BaseObserver):
             self.last = str(data.frame.language)
 
 
+class InterruptionObserver(BaseObserver):
+    """Logs when the caller cuts the bot off while its audio is playing.
+
+    Not AssistantTurnStoppedMessage.interrupted: the assistant turn closes when the LLM text
+    ends, seconds before the audio does, so it misses interruptions of the spoken reply.
+    """
+
+    def __init__(self, record: CallRecord):
+        super().__init__(observe_every_push=False)
+        self._record = record
+        self._speaking = False
+
+    async def on_push_frame(self, data: FramePushed):
+        if isinstance(data.frame, BotStartedSpeakingFrame):
+            self._speaking = True
+        elif isinstance(data.frame, BotStoppedSpeakingFrame):
+            self._speaking = False
+        elif isinstance(data.frame, InterruptionFrame) and self._speaking:
+            # One barge-in can raise several InterruptionFrames; count it once.
+            self._speaking = False
+            self._record.interruptions.append(self._record.elapsed())
+
+
 async def on_provider_error(record: CallRecord, worker, profile: Profile, error: str) -> None:
     """Apologise and end the call instead of going silent; mark the outcome once.
 
     shortcut: any pipeline error ends the call; per-provider failover would let it continue
-    (README, production next steps).
+    (docs/details.md, next steps for production).
     """
     if record.outcome == "provider_error":
         return
@@ -155,10 +187,14 @@ async def bot(runner_args: RunnerArguments):
         api_key=env["OPENAI_API_KEY"],
         settings=OpenAILLMService.Settings(model=LLM_MODEL),
     )
-    # Eleven v3/v4 (the families with Lingala) stream only via the Text-to-Dialogue endpoint.
-    tts = ElevenLabsDialogueTTSService(
+    # HTTP, one request per sentence. The streaming options for Eleven v3/v4 (the families with
+    # Lingala) proved unreliable: the WebSocket TTS rejects them, and Text-to-Dialogue sometimes
+    # ended a context with no audio, mostly after an interruption, which ended the call.
+    http = aiohttp.ClientSession()
+    tts = ElevenLabsHttpTTSService(
         api_key=env["ELEVENLABS_API_KEY"],
-        settings=ElevenLabsDialogueTTSService.Settings(
+        aiohttp_session=http,
+        settings=ElevenLabsHttpTTSService.Settings(
             model=profile.tts_model,
             voice=env["ELEVENLABS_VOICE_ID"],
             language=profile.language_code,
@@ -196,7 +232,7 @@ async def bot(runner_args: RunnerArguments):
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
-        observers=[latency, languages],
+        observers=[latency, languages, InterruptionObserver(record)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     flow_manager = FlowManager(worker=worker, llm=llm, context_aggregator=aggregators)
@@ -219,8 +255,6 @@ async def bot(runner_args: RunnerArguments):
     async def on_assistant_turn_stopped(aggregator, message):
         if message.content:
             record.transcript.append(Turn(role="bot", text=message.content, t=record.elapsed()))
-        if message.interrupted:
-            record.interruptions.append(record.elapsed())
 
     @worker.event_handler("on_pipeline_error")
     async def on_pipeline_error(worker, frame: ErrorFrame):
@@ -247,6 +281,7 @@ async def bot(runner_args: RunnerArguments):
         await runner.run()
     finally:
         _calls.discard(runner)
+        await http.close()
     if not connected:  # e.g. WebRTC never connected: nothing happened, so no record
         logger.info(f"No caller connected, call {record.call_id} not recorded")
         return

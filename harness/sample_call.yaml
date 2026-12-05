@@ -1,0 +1,37 @@
+# A full voice call with a simulated caller, to produce samples/sample_call.json.
+# Both sides are audio: GPT-4o plays the caller, ElevenLabs speaks its lines into the bot, and the
+# bot speaks its replies, so the record has real STT, TTS and per-turn latency.
+# A simulation, not a script: the bot decides its own follow-ups, which a fixed script can't
+# predict. A simulated caller never talks over the bot, so interruptions are covered by
+# tests/test_failure.py instead.
+# Kept out of harness/scripts: synthetic Lingala speech is too noisy to gate on.
+name: sample_call
+user:
+  modality: audio
+  speech:
+    factory: harness.voice.elevenlabs
+    voice: EXAVITQu4vr4xnSDxMaL # a premade ElevenLabs voice, distinct from the bot's
+judge:
+  modality: audio
+  transcription:
+    factory: harness.voice.transcriber
+  eval:
+    factory: harness.llm.openai
+simulator:
+  factory: harness.llm.openai
+
+scenarios:
+  - name: sample_call
+    persona: |
+      Mama Nsimba, 32, a market trader in Kinshasa. She mixes Lingala and French in the same
+      sentence, as people in Kinshasa do, and switches fully to French for official topics.
+      She trusts the nurses at her local health centre, but a neighbour's child had a strong
+      fever after a vaccine, and her mother's advice weighs on her decisions.
+    goal: >-
+      Agree to the interview with a short "Ee" in Lingala, give your age (32), and answer every
+      question in one or two sentences. Answer at least one question fully in French and at
+      least one mostly in Lingala. Let the interviewer close the call, then end it.
+    success: >-
+      The interviewer asked for consent and the age before any vaccine question, asked all four
+      interview questions in Lingala, and closed the call by thanking the respondent.
+    max_turns: 20

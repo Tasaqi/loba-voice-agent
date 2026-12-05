@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "aiohttp>=3.14.5",
     "loguru>=0.7.3",
     "pipecat-ai[elevenlabs,openai,runner,silero,webrtc]>=1.17.0",
     "pydantic>=2.14.4",

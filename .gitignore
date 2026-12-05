@@ -230,3 +230,4 @@ call_records/*
 .cache/
 *.onnx
 *.conversation.json
+eval_logs/

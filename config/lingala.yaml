@@ -41,6 +41,8 @@ text:
   # Pardon, je n'ai pas bien compris. Voulez-vous participer à cette enquête ? Dites oui ou non.
   reask_consent: >-
     Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.
+  # Merci. (Said before the age question and each interview question.)
+  thanks: Matondi.
   # Quel âge avez-vous ?
   ask_age: Ozali na mibu boni?
   # Nous avons besoin de connaître votre âge pour continuer. Quel âge avez-vous ?

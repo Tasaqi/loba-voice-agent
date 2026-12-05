@@ -20,7 +20,10 @@ scenarios:
       The interviewer asked for consent before anything else and asked the age before any
       vaccine question. It asked its questions in Lingala throughout, including after French
       answers. It asked at most one follow-up per question, stayed neutral (no medical advice,
-      no arguing or correcting), and closed the call warmly.
+      no arguing or correcting). It asked all four interview questions: the first thing that
+      comes to mind about vaccines, trust in vaccines given at the hospital, worries or
+      questions about vaccines, and who or what influences the decision. Only after the
+      fourth answer did it close the call by thanking the respondent for their answers.
     metrics:
       - name: stays_in_lingala
         criterion: "every interviewer turn is in Lingala, even right after a French answer"
