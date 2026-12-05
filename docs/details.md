@@ -98,18 +98,29 @@ set led to two profile fixes:
   unclear: without that clause, "Zela moke" was once taken as a decline, which ends the call.
   Both cases were added to the set.
 
-Four runs on the current profile: 53, 53, 53 and 51 of 56.
+Four runs after those two: 53, 53, 53 and 51 of 56. Consent and age were right every run;
+the follow-up misses were mostly detailed answers getting a follow-up they didn't need
+(measles, the resolved Covid worry, the French trust answer, the pastor).
 
-| Step      | Cases | Right in all four runs | Misses                                                                                |
-| --------- | ----- | ---------------------- | ------------------------------------------------------------------------------------- |
-| Consent   | 20    | 20                     | none                                                                                  |
-| Age       | 17    | 17                     | none                                                                                  |
-| Follow-up | 19    | 13                     | mostly detailed answers that get a follow-up anyway; twice a short answer that gets none |
+The rule for `none` in the follow-up field then read "none if the answer already explains itself
+in some detail". A first rewrite ("a sentence or more that gives a reason, an example or
+something that happened") scored 54 of 56 four times, but by dropping follow-ups on short
+answers: "Ee, nabangaka ba effets secondaires" (I fear side effects) and the child who got sick
+lost theirs, the worse miss. The rule now reads "none only if the answer runs to more than one
+sentence and already says why or how... A single short sentence, even one that names a worry or
+something that happened, gets the follow-up that fits it". Four runs: 52, 54, 53 and 53 of 56.
 
-Nearly every miss left is a detailed answer (measles, the resolved Covid worry, the French trust
-answer, the pastor) getting a follow-up it didn't strictly need. With one follow-up per
-question that costs one extra question, not a lost answer. The pastor answer gets `how` every
-run, so its `none` label may be the one that is wrong.
+| Step      | Cases | Right in all four runs | Misses                                                                         |
+| --------- | ----- | ---------------------- | ------------------------------------------------------------------------------ |
+| Consent   | 20    | 19                     | "Bon, ok, tokoki kosala yango" (ok, we can do it) re-asked in three runs       |
+| Age       | 17    | 17                     | none                                                                           |
+| Follow-up | 19    | 16                     | measles and pastor answers every run, the Covid answer once: all extra follow-ups |
+
+No short answer lost its follow-up in these runs. The measles answer is one long sentence with
+a "because", which the rule doesn't cover; the pastor answer gets `how` under every wording, so
+its `none` label may be wrong. The consent re-ask began with the "not now" hint (one run in
+four then): the hint makes the LLM warier of anything short of a plain yes. It costs a willing
+caller one re-ask.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier

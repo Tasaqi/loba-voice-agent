@@ -264,8 +264,10 @@ class Interview:
                 "type": "string",
                 "enum": ["none", *(options or {})],
                 "description": (
-                    "The follow-up that fits the answer, or none if the answer already explains "
-                    f"itself in some detail. {kinds}"
+                    "none only if the answer runs to more than one sentence and already says "
+                    "why or how, even if a follow-up would also fit. A single short sentence, "
+                    "even one that names a worry or something that happened, gets the "
+                    f"follow-up that fits it. {kinds}"
                 ),
             }
         }
