@@ -155,7 +155,8 @@ Turn judges a Lingala answer unfinished, it waits 0.8 s of silence before ending
 default is 3 s; set in the profile). While the bot speaks, interrupting it takes three words, so
 backchannels like "ee" or "mm" don't cut it off. If the caller spoke but STT returned no text,
 the bot asks once, in Lingala, to repeat. A finished turn waits up to 1 s for the final Lingala
-transcript; it ends the moment the transcript arrives.
+transcript; it ends the moment the transcript arrives. If the caller talks over a question before
+hearing it, their words join the previous answer and the question is asked again.
 
 **GPT-4o, not a smaller model.** GPT-4.1-mini was tried for speed: no lower P95 in the call, and
 it misread Lingala (a "yes" recorded as "no", 16 read as 15).
@@ -200,8 +201,10 @@ Nine turns is a small sample; `python -m harness.check_latency` checks any new r
   `lingala.yaml`, follow-ups included (French glosses beside each).
 - **Follow-ups are generic.** One scripted follow-up per question fits any answer, so it is less
   tailored than an LLM-written one; the trade was speed and reviewable wording.
-- **The 0.8 s turn wait can split a slow answer.** The bot then says "Matondi." mid-answer and the
-  caller talks over it. Smart Turn has not been tuned or tested with native speakers.
+- **The 0.8 s turn wait can split a slow answer.** The bot then starts the next question and the
+  caller talks over it. Code catches that (the question was cut off before it was heard): the
+  words join the previous answer and the question is asked again. Smart Turn has not been tuned
+  or tested with native speakers.
 - **STT is weak on short Lingala replies.** One simulated "Ee" came back as "Iii" yet counted
   as consent. Its language detection labelled every turn `fr`, so the record no longer stores a
   per-turn language.

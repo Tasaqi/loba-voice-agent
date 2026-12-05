@@ -112,6 +112,28 @@ async def test_follow_up_is_scripted(call):
     assert node["functions"][0].properties == {}
 
 
+async def test_question_talked_over_is_asked_again(call):
+    """A split answer cuts the next question off after "Matondi.": the caller never heard it."""
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    await interview.record_answer({"wants_follow_up": False}, fm)  # first answer: "a"
+    q1, q2 = PROFILE.questions[1], PROFILE.questions[2]
+    line = f"{PROFILE.text.thanks} {q1.text}"
+    context = [
+        {"role": "assistant", "content": PROFILE.text.thanks},
+        {"role": "user", "content": "b"},
+    ]
+    fm.get_current_context = lambda: context
+    _, node = await interview.record_answer({"wants_follow_up": False}, fm)
+    assert says(node) == line
+    assert fm.state["answers"] == {PROFILE.questions[0].id: ["a", "b"]}
+    # The "please repeat" line is no cut-off question: the reply is the answer.
+    context[0]["content"] = PROFILE.text.unheard
+    _, node = await interview.record_answer({"wants_follow_up": False}, fm)
+    assert node["name"] == q2.id
+    assert fm.state["answers"][q1.id] == ["b"]
+
+
 def test_answer_is_the_callers_own_words():
     context = [
         {"role": "assistant", "content": "Matondi. Ozali na mitungisi?"},

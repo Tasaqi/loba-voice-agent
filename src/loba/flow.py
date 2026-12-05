@@ -115,6 +115,26 @@ def caller_words(messages: list[dict]) -> str:
     return " ".join(reversed(said))
 
 
+def cut_off(messages: list[dict], line: str) -> bool:
+    """Return whether the caller talked over ``line`` before hearing all of it.
+
+    An interrupted bot turn reaches the context as only the words that played, so a cut-off
+    line is a strict word-for-word start of ``line``.
+
+    Args:
+        messages: The LLM context, oldest first.
+        line: The scripted line the current node spoke.
+
+    Returns:
+        True if the bot's latest spoken text is a cut-off start of ``line``.
+    """
+    for m in reversed(messages):
+        if m.get("role") == "assistant" and isinstance(m.get("content"), str):
+            heard, full = m["content"].split(), line.split()
+            return 0 < len(heard) < len(full) and full[: len(heard)] == heard
+    return False
+
+
 def speak(text: str) -> list[dict]:
     """Pre-actions that speak a scripted line with the ``say`` action."""
     return [{"type": "say", "text": text, "handler": say}]
@@ -178,7 +198,14 @@ class Interview:
     async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
         """Handle ``record_answer``: store the caller's words, then follow up, move on or close."""
         i = fm.state["q_index"]
-        said = caller_words(fm.get_current_context())
+        context = fm.get_current_context()
+        said = caller_words(context)
+        if fm.state["follow_ups"] == 0 and cut_off(context, self._question_line(i)):
+            # A split answer: the caller kept talking over the next question, so it went
+            # unheard. Their words finish the previous answer, and the question is asked again.
+            if fm.state["answers"]:
+                list(fm.state["answers"].values())[-1].append(said)
+            return None, self._question_node(i)
         fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)
         is_last = i == len(self.p.questions) - 1
         wants = args.get("wants_follow_up") is True
@@ -213,8 +240,11 @@ class Interview:
             ],
         }
 
+    def _question_line(self, index: int) -> str:
+        return f"{self.p.text.thanks} {self.p.questions[index].text}"
+
     def _question_node(self, index: int) -> NodeConfig:
-        line = f"{self.p.text.thanks} {self.p.questions[index].text}"
+        line = self._question_line(index)
         return self._answer_node(self.p.questions[index].id, line, self.p.max_follow_ups > 0)
 
     def _answer_node(self, name: str, line: str, can_follow_up: bool) -> NodeConfig:
