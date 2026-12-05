@@ -22,6 +22,14 @@ def test_only_scripted_sentences_are_cached(tmp_path):
     assert not tts.cacheable("  ")
 
 
+def test_pipecat_fields_the_cache_relies_on_still_exist(tmp_path):
+    """The cache reads two ElevenLabsHttpTTSService fields with no public API (Pipecat 1.17).
+    A Pipecat upgrade that renames them must fail here, not silently mistime interruptions."""
+    tts = CachedLinesTTS(scripted=[], cache_dir=tmp_path, api_key="x", aiohttp_session=None)
+    assert tts._cumulative_time == 0
+    assert tts._previous_text == ""
+
+
 async def test_scripted_line_replays_from_disk_with_shifted_word_times(tmp_path, monkeypatch):
     """First call synthesizes and saves; a later call replays the same audio, no request,
     with word times moved to where the line falls in the turn (what interruptions rely on)."""

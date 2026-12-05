@@ -12,6 +12,14 @@ from loba.record import CallRecord
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print a record's latency percentiles and check its P95.
+
+    Args:
+        argv: Command-line arguments; defaults to ``sys.argv``.
+
+    Returns:
+        0 when the total P95 is within the limit, else 1 (also when there is no record).
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("record", nargs="?", type=Path)
     parser.add_argument("--max-p95", type=float, default=2.0, help="seconds (default 2.0)")

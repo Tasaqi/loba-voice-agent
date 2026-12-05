@@ -13,9 +13,17 @@ PROMPT = (
 
 
 async def extract_themes(answers: dict[str, list[str]], client, model: str) -> list[str]:
-    """Return theme labels, or [] on any failure: themes must never block saving the record.
+    """Ask the LLM for short theme labels that sum up the answers.
 
-    client is an openai.AsyncOpenAI (or anything with the same chat.completions.create).
+    Args:
+        answers: The caller's words for each question id.
+        client: An ``openai.AsyncOpenAI``, or anything with the same
+            ``chat.completions.create``.
+        model: The model to ask.
+
+    Returns:
+        Theme labels, or an empty list on any failure: themes must never block saving the
+        record.
     """
     if not answers:
         return []

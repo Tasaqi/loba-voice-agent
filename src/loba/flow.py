@@ -21,12 +21,24 @@ MIN_AGE = 18
 
 
 def after_consent(agreed: bool) -> Literal["age", "declined"]:
+    """Next step after the consent reply: the age question, or the polite close."""
     return "age" if agreed else "declined"
 
 
 def after_age(
     age: int | None, retries: int, max_retries: int
 ) -> Literal["questions", "ineligible", "reask", "no_age"]:
+    """Next step after the age reply.
+
+    Args:
+        age: The parsed age, or None when no clear age was given.
+        retries: How many times the age was already asked again.
+        max_retries: The profile's limit on asking again.
+
+    Returns:
+        ``questions`` for 18 and over, ``ineligible`` under 18, ``reask`` to ask again, or
+        ``no_age`` when the retries are used up.
+    """
     if age is None:
         return "reask" if retries < max_retries else "no_age"
     return "questions" if age >= MIN_AGE else "ineligible"
@@ -35,13 +47,32 @@ def after_age(
 def after_answer(
     follow_ups_used: int, wants_follow_up: bool, max_follow_ups: int, is_last: bool
 ) -> Literal["follow_up", "next_question", "close"]:
+    """Next step after an answer.
+
+    Args:
+        follow_ups_used: Follow-ups already asked for this question.
+        wants_follow_up: Whether the LLM flagged the answer as short or vague.
+        max_follow_ups: The profile's follow-up cap per question.
+        is_last: Whether this was the last question.
+
+    Returns:
+        ``follow_up`` while under the cap, else ``close`` after the last question, else
+        ``next_question``.
+    """
     if wants_follow_up and follow_ups_used < max_follow_ups:
         return "follow_up"
     return "close" if is_last else "next_question"
 
 
 def parse_age(value: Any) -> int | None:
-    """The LLM sends -1 (or junk) for an unclear age; only a plausible age counts."""
+    """Turn the LLM's age argument into an age.
+
+    Args:
+        value: The ``age`` argument; the LLM sends -1 (or junk) for an unclear age.
+
+    Returns:
+        The age when it is a number between 1 and 119, else None.
+    """
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     age = int(value)
@@ -53,13 +84,24 @@ async def say(action: dict, fm: FlowManager) -> None:
 
     Not Flows' tts_say: framed as LLM output, the line also reaches the context, the transcript
     and the text-mode evals, which only see LLM text.
+
+    Args:
+        action: The action config; ``text`` is the line to speak.
+        fm: The flow manager whose worker queues the frames.
     """
     text = LLMTextFrame(action["text"])
     await fm.worker.queue_frames([LLMFullResponseStartFrame(), text, LLMFullResponseEndFrame()])
 
 
 def caller_words(messages: list[dict]) -> str:
-    """The caller's latest turn(s) in the LLM context: what they just said, word for word."""
+    """Return what the caller just said, word for word.
+
+    Args:
+        messages: The LLM context, oldest first.
+
+    Returns:
+        The caller's latest turn(s) after the last bot line, joined with spaces.
+    """
     said: list[str] = []
     for m in reversed(messages):
         if m.get("role") == "tool" or m.get("tool_calls"):
@@ -74,6 +116,7 @@ def caller_words(messages: list[dict]) -> str:
 
 
 def speak(text: str) -> list[dict]:
+    """Pre-actions that speak a scripted line with the ``say`` action."""
     return [{"type": "say", "text": text, "handler": say}]
 
 
@@ -81,9 +124,15 @@ class Interview:
     """Builds the Flows nodes for one call. Answers and the outcome go in flow_manager.state."""
 
     def __init__(self, profile: Profile):
+        """Initialize the interview.
+
+        Args:
+            profile: The language profile with the lines and questions.
+        """
         self.p = profile
 
     def start(self) -> NodeConfig:
+        """Return the first node: greeting and consent."""
         return {
             "name": "consent",
             "role_message": self.p.role,
@@ -102,6 +151,7 @@ class Interview:
         }
 
     async def record_consent(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_consent``: go to the age question, or close if they declined."""
         agreed = args.get("agreed") is True
         fm.state["consent"] = agreed
         if after_consent(agreed) == "declined":
@@ -109,6 +159,7 @@ class Interview:
         return None, self._age_node(f"{self.p.text.thanks} {self.p.text.ask_age}")
 
     async def record_age(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_age``: start the questions, ask again, or close."""
         age = parse_age(args.get("age"))
         retries = fm.state.get("age_retries", 0)
         match after_age(age, retries, self.p.max_age_retries):
@@ -125,6 +176,7 @@ class Interview:
                 return None, self._question_node(0)
 
     async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_answer``: store the caller's words, then follow up, move on or close."""
         i = fm.state["q_index"]
         said = caller_words(fm.get_current_context())
         fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)

@@ -13,17 +13,41 @@ DEFAULT_PROFILE = "config/lingala.yaml"
 
 
 class _Strict(BaseModel):
+    """A frozen model that rejects unknown keys, so a typo in the YAML fails at load."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Question(_Strict):
+    """One open interview question.
+
+    Parameters:
+        id: Key for the answer in the call record.
+        text: The question, spoken word for word.
+        follow_up: Asked once if the answer is short or vague.
+    """
+
     id: str
     text: str
-    follow_up: str  # asked once if the answer is short or vague
+    follow_up: str
 
 
 class Texts(_Strict):
-    """Lines the bot speaks word for word."""
+    """Lines the bot speaks word for word.
+
+    Parameters:
+        greeting_consent: Greeting and request for consent.
+        reask_consent: Asked when the consent reply is unclear.
+        thanks: Spoken before the age question and each interview question.
+        ask_age: The age question.
+        reask_age: Asked when no clear age was given.
+        unheard: Asked when speech could not be transcribed.
+        declined: Close when consent is refused.
+        ineligible: Close for a caller under 18.
+        no_age: Close when no age was given after the retries.
+        close: Warm close after the last answer.
+        apology: Spoken before ending the call on a provider error.
+    """
 
     greeting_consent: str
     reask_consent: str
@@ -39,8 +63,24 @@ class Texts(_Strict):
 
 
 class Profile(_Strict):
-    language: str  # human name, used in the system prompt
-    language_code: str  # ISO 639-1, for STT and TTS
+    """Everything language-specific about the interview.
+
+    Parameters:
+        language: Human-readable name, used in the prompts.
+        language_code: ISO 639-1 code for STT and TTS.
+        stt_secondary_languages: Other languages STT accepts within a turn.
+        tts_model: ElevenLabs TTS model id.
+        min_words_interrupt: Words the caller must say to interrupt the bot.
+        max_turn_wait_secs: Silence before Smart Turn ends the caller's turn.
+        max_age_retries: How many times the age question is asked again.
+        max_follow_ups: Follow-ups per question.
+        role: System instruction for the LLM.
+        text: Fixed lines the bot speaks.
+        questions: The open interview questions, in order.
+    """
+
+    language: str
+    language_code: str
     stt_secondary_languages: list[str] = []
     tts_model: str
     min_words_interrupt: int = Field(ge=1)
@@ -53,6 +93,16 @@ class Profile(_Strict):
 
 
 def load_profile(path: str | Path | None = None) -> Profile:
-    """Load the profile at path, else $LOBA_PROFILE, else the Lingala profile."""
+    """Load and validate a language profile.
+
+    Args:
+        path: The YAML file to load. Defaults to ``$LOBA_PROFILE``, then the Lingala profile.
+
+    Returns:
+        The validated profile.
+
+    Raises:
+        pydantic.ValidationError: If the file has a missing, unknown or invalid key.
+    """
     path = Path(path or os.getenv("LOBA_PROFILE") or DEFAULT_PROFILE)
     return Profile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
