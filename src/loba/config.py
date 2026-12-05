@@ -19,6 +19,7 @@ class _Strict(BaseModel):
 class Question(_Strict):
     id: str
     text: str
+    follow_up: str  # asked once if the answer is short or vague
 
 
 class Texts(_Strict):
@@ -42,6 +43,7 @@ class Profile(_Strict):
     stt_secondary_languages: list[str] = []
     tts_model: str
     min_words_interrupt: int = Field(ge=1)
+    max_turn_wait_secs: float = Field(gt=0)
     max_age_retries: int = Field(ge=0)
     max_follow_ups: int = Field(ge=0)
     role: str

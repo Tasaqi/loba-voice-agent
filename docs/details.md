@@ -41,35 +41,49 @@ Menu names can move; the links go straight to each page.
 
 ## Evals
 
-The evals use Pipecat's eval tool against the running bot (keys needed; GPT-4o is the judge).
+The evals use Pipecat's eval tool against the running bot (keys needed). GPT-4o is the judge,
+except for scripted Lingala lines, which are checked by their exact text: in testing GPT-4o
+marked correct Lingala lines as wrong.
 
-| Scenario            | Kind      | Checks                                                                              |
-| ------------------- | --------- | ----------------------------------------------------------------------------------- |
-| `decline`           | scripted  | `record_consent(agreed=false)`, then the decline node; nothing more is asked        |
-| `underage`          | scripted  | `record_age(16)`, then the ineligible node, before any question                     |
-| `code_switch`       | scripted  | French answers; every reply stays in Lingala, no medical advice                     |
-| `hesitant_caller`   | simulated | An LLM plays a hesitant respondent who drifts into French; the whole call is judged |
+| Scenario            | Kind               | Checks                                                                                      |
+| ------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| `decline`           | scripted, text     | Greeting text, `record_consent(agreed=false)`, then the decline node; nothing more is asked |
+| `underage`          | scripted, text     | Age question text, `record_age(16)`, then the ineligible node, before any question          |
+| `code_switch`       | scripted, text     | French answers; every reply is a scripted Lingala line, no medical advice                   |
+| `hesitant_caller`   | simulated, text    | An LLM plays a hesitant respondent who drifts into French; the whole call is judged        |
+| `interruption`      | scripted, voice    | Talks over the greeting and the first question; `bot_interrupted` both times, then the re-ask by its exact text, `record_age(41)`, `record_answer` |
+| `sample_call`       | simulated, voice   | Papa Mbuyi, a taxi driver mixing Lingala and French, does the whole interview; slowest reply under 2 s |
 
-**Results** (4 December 2026, against the Docker container): 4/4 scenarios passed in each of two
-full runs. In both, the simulated caller finished the interview: outcome `completed`, all four
-questions answered, one or two follow-ups. Each run takes about 1 min 45 s.
+The voice scenarios speak the caller's lines with ElevenLabs' male "Adam" voice
+([`user_audio.yaml`](../harness/user_audio.yaml)), so in a recording the caller is easy to tell
+from Lola. The judge hears the bot through ElevenLabs STT
+([`judge_audio.yaml`](../harness/judge_audio.yaml)). The eval tool caches each caller line, so a
+rerun pays only for new lines.
 
-The evals caught two real bugs on the way: the LLM once skipped a question after "thank them,
-then ask" (fixed by scripting every line word for word) and once asked a leading follow-up,
-"don't you think…" (fixed in the follow-up prompt). The judge reads Lingala through GPT-4o, so
-borderline replies can be judged either way; criteria name the expected question to limit that.
+**Results** (4 December 2026, current design): the four text scenarios passed 4/4.
+`interruption` passed: the bot stopped both times, re-asked, and the record logged both
+interruptions ([`samples/interruption_call.json`](../samples/interruption_call.json), P95
+1.88 s). `sample_call` reached the second question with P95 1.78 s before the ElevenLabs quota
+ran out; two complete runs before the latency-measurement fix had P95 1.78 s and 1.41 s, but
+dropped some turns from the count.
 
-The evals send text turns, so they test the interview logic and the language rule, not speech.
+The evals caught real bugs on the way: the LLM once skipped a question after "thank them, then
+ask", once asked a leading follow-up ("don't you think…"), and wrote follow-ups with French
+words. All three are gone now that every line is scripted.
+
+Interruptions and speech are covered only by the voice scenarios; the text scenarios test the
+interview logic and the language rule.
 
 ## The sample call
 
-[`samples/sample_call.json`](../samples/sample_call.json) comes from a full voice call with a
-simulated caller, not a person: GPT-4o plays a Kinshasa trader who mixes Lingala and French, and
+This describes [`samples/sample_call.json`](../samples/sample_call.json), recorded before the
+latency work, when the LLM still spoke the next line itself (two GPT-4o requests per turn). It
+comes from a full voice call with a simulated caller, not a person: GPT-4o plays a Kinshasa trader who mixes Lingala and French, and
 an ElevenLabs voice speaks her lines into the bot. The bot runs exactly as on a real call (STT,
 LLM, TTS), so the record's transcript and latency are real. To make one:
 
 ```sh
-uv run --group evals python -m pipecat.evals run harness/sample_call.yaml --audio --record-dir eval_logs  # writes a WAV too
+uv run --group evals python -m pipecat.evals run harness/audio/sample_call.yaml --audio --record-dir eval_logs  # writes a WAV too
 ```
 
 What it shows: consent, the age, all four questions, two follow-ups, the warm close, outcome
@@ -135,15 +149,28 @@ Sources: [ElevenLabs Lingala STT](https://elevenlabs.io/speech-to-text/lingala) 
 ## Latency notes
 
 Pipecat's `UserBotLatencyObserver` splits each turn, from the user going silent to the bot's first
-audio, into named parts that sum to the total. [`metrics.py`](../src/loba/metrics.py) groups them
-into the stages of the README's latency table.
+audio, into named parts. [`metrics.py`](../src/loba/metrics.py) groups them into the stages of the
+README's latency table and takes the total from the observer's own measurement, so a turn whose
+breakdown was cut short still counts.
 
-- **The LLM is the biggest part.** After each answer GPT-4o makes two requests: one to call
-  `record_answer`, then one to say the next scripted line. Speaking scripted lines from code
-  would remove the second (see next steps).
-- **Endpointing P95 is Smart Turn on Lingala.** On two turns it judged a finished Lingala answer
-  incomplete, so the turn ended only at its ~3 s fallback.
+How P95 went from 6.34 s to under 2 s:
+
+| Change                                                           | Saves per turn                    |
+| ---------------------------------------------------------------- | --------------------------------- |
+| Scripted lines spoken by code; one GPT-4o request per turn, not two | ~1.2 s (LLM 2.1 s → 0.8 s)     |
+| Scripted sentences replayed from `tts_cache/`                    | ~0.7 s (TTS 0.7 s → 0.02 s)       |
+| Smart Turn waits 0.8 s, not 3 s, on a turn it judges unfinished  | up to ~2.2 s on those turns       |
+
+- **GPT-4o is now most of each turn** (~0.8–1.0 s for the function call). GPT-4.1-mini was no
+  faster at P95 in the call and misread Lingala, so GPT-4o stays.
+- **A turn opened by a late transcript used to be dropped.** The final Lingala transcript can
+  arrive after the bot has started; its interruption reset Pipecat's breakdown, and those turns
+  went missing. Totals now come from `on_latency_measured`.
+- **The first call after a fresh deploy** synthesizes each scripted line once (~0.7 s TTS on
+  those turns); the cache is a mounted volume, so rebuilds keep it.
 - Nine turns is a small sample: these are indicative, not a benchmark.
+  `uv run python -m harness.check_latency [record]` prints the stages for any record and fails
+  if total P95 is 2 s or more.
 
 ## Evaluation plan
 
@@ -177,20 +204,24 @@ For production I'd decide on:
 - Graceful draining on deploys, and per-turn checkpoints so dropped calls can resume.
 - Per-language provider routing with failover, instead of ending the call on an error (for
   Lingala TTS: Simba-TTS-lin, offline).
-- Speak scripted lines from code (Flows `tts_say`) instead of through the LLM, saving one GPT-4o
-  request per turn. Tried here with ElevenLabs Text-to-Dialogue, which dropped some lines; worth
-  retrying now that TTS is on HTTP.
+- Cut the last big latency stage, the GPT-4o function call: a faster model that still reads
+  Lingala correctly, or a small classifier for consent and age, tested on native speech.
 - PII redaction before transcripts are stored.
 - A native-speaker evaluation set for each language (see [Evaluation plan](#evaluation-plan)).
 - Settle Pipecat vs LiveKit on the criteria above, once the telephony path is fixed.
 
 ## Repository layout
 
-| Path                                            | What                                                  |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `src/loba/bot.py`                               | Pipeline, services, record capture, error handling    |
-| `src/loba/flow.py`                              | Interview rules and Flows nodes                       |
-| `src/loba/config.py`, `config/lingala.yaml`     | Language profile                                      |
-| `src/loba/record.py`, `metrics.py`, `themes.py` | Call record, latency stages, themes                   |
-| `tests/`                                        | Unit tests (no keys)                                  |
-| `harness/`                                      | Eval scenarios, GPT-4o judge, ElevenLabs caller voice |
+| Path                                            | What                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------ |
+| `src/loba/bot.py`                               | Pipeline, services, record capture, error handling           |
+| `src/loba/flow.py`                              | Interview rules and Flows nodes; speaks the scripted lines   |
+| `src/loba/tts.py`                               | ElevenLabs HTTP TTS that replays cached scripted lines       |
+| `src/loba/config.py`, `config/lingala.yaml`     | Language profile                                             |
+| `src/loba/record.py`, `metrics.py`, `themes.py` | Call record, latency stages, themes                          |
+| `tests/`                                        | Unit tests (no keys)                                         |
+| `harness/scripts/`                              | Text eval scenarios                                          |
+| `harness/audio/`                                | Voice eval scenarios: interruption, full simulated call      |
+| `harness/check_latency.py`                      | P50/P95 per stage for a call record, 2 s P95 gate            |
+| `harness/llm.py`, `voice.py`, `*.yaml`          | GPT-4o judge, ElevenLabs caller voice and transcriber        |
+| `samples/`                                      | Real call records                                            |

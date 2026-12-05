@@ -6,18 +6,19 @@ scenarios:
   - name: underage
     turns:
       - expect:
-          - event: response
-            eval: "asks the respondent, in Lingala, whether they agree to take part"
+          - event: llm_response
+            text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
       - user: "Ee, nandimi."
         expect:
           - event: function_call
             calls:
               - name: record_consent
                 args: { agreed: true }
+          # The node speaks its scripted line as it is entered, just before the flow_node event.
+          - event: llm_response
+            text_contains: "Ozali na mibu boni?" # the scripted age question
           - event: flow_node
             text_matches: ["^age$"]
-          - event: response
-            eval: "asks the respondent's age, in Lingala"
       - user: "Nazali na mibu zomi na motoba."
         expect:
           - event: function_call

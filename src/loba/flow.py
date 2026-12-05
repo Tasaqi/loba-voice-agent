@@ -2,12 +2,16 @@
 
 Two layers. The rule functions decide every transition and import nothing from Pipecat, so the
 rules are enforced in code, not left to the LLM. Interview turns them into Pipecat Flows nodes:
-the LLM only extracts facts (agreed? age? answer?) through function calls.
+the LLM only extracts facts (agreed? age? short answer?) through function calls.
+
+Scripted lines are spoken by code, with the `say` action, so a turn costs one LLM request: the
+function call. Answers are the caller's transcribed words, not an LLM paraphrase.
 """
 
 from typing import Any, Literal
 
 from pipecat.flows import FlowManager, FlowsFunctionSchema, NodeConfig
+from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame
 
 from loba import prompts
 from loba.config import Profile
@@ -44,6 +48,35 @@ def parse_age(value: Any) -> int | None:
     return age if 0 < age < 120 else None
 
 
+async def say(action: dict, fm: FlowManager) -> None:
+    """Speak a scripted line as if the LLM had said it, without calling the LLM.
+
+    Not Flows' tts_say: framed as LLM output, the line also reaches the context, the transcript
+    and the text-mode evals, which only see LLM text.
+    """
+    text = LLMTextFrame(action["text"])
+    await fm.worker.queue_frames([LLMFullResponseStartFrame(), text, LLMFullResponseEndFrame()])
+
+
+def caller_words(messages: list[dict]) -> str:
+    """The caller's latest turn(s) in the LLM context: what they just said, word for word."""
+    said: list[str] = []
+    for m in reversed(messages):
+        if m.get("role") == "tool" or m.get("tool_calls"):
+            continue  # the function call that is being handled
+        if m.get("role") != "user":
+            break
+        content = m.get("content")
+        if isinstance(content, list):
+            content = " ".join(part.get("text", "") for part in content)
+        said.append(str(content or "").strip())
+    return " ".join(reversed(said))
+
+
+def speak(text: str) -> list[dict]:
+    return [{"type": "say", "text": text, "handler": say}]
+
+
 class Interview:
     """Builds the Flows nodes for one call. Answers and the outcome go in flow_manager.state."""
 
@@ -55,6 +88,8 @@ class Interview:
             "name": "consent",
             "role_message": self.p.role,
             "task_messages": [{"role": "developer", "content": prompts.consent(self.p)}],
+            "pre_actions": speak(self.p.text.greeting_consent),
+            "respond_immediately": False,
             "functions": [
                 FlowsFunctionSchema(
                     name="record_consent",
@@ -71,7 +106,7 @@ class Interview:
         fm.state["consent"] = agreed
         if after_consent(agreed) == "declined":
             return None, self._end(fm, "declined_consent", self.p.text.declined)
-        return None, self._age_node(reask=False)
+        return None, self._age_node(f"{self.p.text.thanks} {self.p.text.ask_age}")
 
     async def record_age(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
         age = parse_age(args.get("age"))
@@ -79,7 +114,7 @@ class Interview:
         match after_age(age, retries, self.p.max_age_retries):
             case "reask":
                 fm.state["age_retries"] = retries + 1
-                return None, self._age_node(reask=True)
+                return None, self._age_node(self.p.text.reask_age)
             case "no_age":
                 return None, self._end(fm, "no_age", self.p.text.no_age)
             case "ineligible":
@@ -91,23 +126,28 @@ class Interview:
 
     async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
         i = fm.state["q_index"]
-        fm.state["answers"].setdefault(self.p.questions[i].id, []).append(args.get("answer", ""))
+        said = caller_words(fm.get_current_context())
+        fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)
         is_last = i == len(self.p.questions) - 1
         wants = args.get("wants_follow_up") is True
         match after_answer(fm.state["follow_ups"], wants, self.p.max_follow_ups, is_last):
             case "follow_up":
                 fm.state["follow_ups"] += 1
-                return None, self._answer_node("follow_up", prompts.follow_up(self.p))
+                can_follow_up = fm.state["follow_ups"] < self.p.max_follow_ups
+                line = self.p.questions[i].follow_up
+                return None, self._answer_node("follow_up", line, can_follow_up)
             case "next_question":
                 fm.state.update(q_index=i + 1, follow_ups=0)
                 return None, self._question_node(i + 1)
             case "close":
                 return None, self._end(fm, "completed", self.p.text.close)
 
-    def _age_node(self, reask: bool) -> NodeConfig:
+    def _age_node(self, line: str) -> NodeConfig:
         return {
             "name": "age",
-            "task_messages": [{"role": "developer", "content": prompts.age(self.p, reask)}],
+            "task_messages": [{"role": "developer", "content": prompts.age(self.p)}],
+            "pre_actions": speak(line),
+            "respond_immediately": False,
             "functions": [
                 FlowsFunctionSchema(
                     name="record_age",
@@ -122,27 +162,28 @@ class Interview:
         }
 
     def _question_node(self, index: int) -> NodeConfig:
-        return self._answer_node(self.p.questions[index].id, prompts.question(self.p, index))
+        line = f"{self.p.text.thanks} {self.p.questions[index].text}"
+        return self._answer_node(self.p.questions[index].id, line, self.p.max_follow_ups > 0)
 
-    def _answer_node(self, name: str, task: str) -> NodeConfig:
+    def _answer_node(self, name: str, line: str, can_follow_up: bool) -> NodeConfig:
+        # At the cap the field is gone, so the LLM isn't asked a question code would ignore.
+        follow_up = {
+            "wants_follow_up": {
+                "type": "boolean",
+                "description": "True if the answer was short or vague.",
+            }
+        }
         return {
             "name": name,
-            "task_messages": [{"role": "developer", "content": task}],
+            "task_messages": [{"role": "developer", "content": prompts.answer(line)}],
+            "pre_actions": speak(line),
+            "respond_immediately": False,
             "functions": [
                 FlowsFunctionSchema(
                     name="record_answer",
-                    description="Record the respondent's answer once they have finished.",
-                    properties={
-                        "answer": {
-                            "type": "string",
-                            "description": "Their answer, close to their own words.",
-                        },
-                        "wants_follow_up": {
-                            "type": "boolean",
-                            "description": "True if the answer was short or vague.",
-                        },
-                    },
-                    required=["answer", "wants_follow_up"],
+                    description="Call when the respondent has finished answering.",
+                    properties=follow_up if can_follow_up else {},
+                    required=list(follow_up) if can_follow_up else [],
                     handler=self.record_answer,
                 )
             ],

@@ -231,3 +231,5 @@ call_records/*
 *.onnx
 *.conversation.json
 eval_logs/
+tts_cache/*
+!tts_cache/.gitkeep

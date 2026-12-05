@@ -1,0 +1,6 @@
+# Shared caller voice for audio scenarios: ElevenLabs speaks the caller's lines into the bot.
+# A male voice, so the caller is easy to tell apart from the bot (Lola) in recordings.
+modality: audio
+speech:
+  factory: harness.voice.elevenlabs
+  voice: pNInz6obpgDQGcFmaJgB # ElevenLabs premade "Adam"
