@@ -27,26 +27,6 @@ the call and talk. When the call ends, its record is saved to `call_records/<cal
 - No audio? Set `PIPECAT_ICE_SERVERS=stun:stun.l.google.com:19302` in `.env` and restart.
 - Without Docker: `uv sync`, then `uv run python -m loba.bot`.
 
-## How it works
-
-```mermaid
-flowchart LR
-    B([Browser<br/>/client]) <-->|WebRTC audio| T[SmallWebRTC<br/>transport]
-    T --> STT[ElevenLabs Scribe<br/>Lingala + French]
-    STT --> U[User aggregator<br/>VAD, Smart Turn,<br/>3-word interrupt]
-    U --> LLM[GPT-4o<br/>function calls only]
-    LLM <-.->|function calls| F[flow.py rules<br/>consent, 18+,<br/>follow-up cap]
-    F -->|scripted line| TTS[ElevenLabs v4 Turbo<br/>+ cached lines]
-    TTS --> T
-    O[Observers:<br/>latency, turns,<br/>interruptions] -.-> R[(call_records/<br/>id.json)]
-```
-
-**The LLM never speaks.** Each turn, GPT-4o makes one function call that reads the caller's
-reply: did they agree, what age, which follow-up fits, did they ask to hear it again. It isn't
-allowed to answer any other way. Plain Python in [`flow.py`](src/loba/flow.py) applies the rules
-and speaks the next line word for word from [`config/lingala.yaml`](config/lingala.yaml). So
-the rules hold whatever the LLM does, and a native speaker can review every line the bot says.
-
 ## Requirements checklist
 
 | #  | Requirement                    | Where                                                                  | How to check                                                                                     |
