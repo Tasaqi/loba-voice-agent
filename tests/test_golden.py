@@ -49,9 +49,9 @@ def test_label_is_one_the_flow_can_produce(case):
             case "age" | "age_retry":
                 assert isinstance(label, int)
             case "answer":
-                assert label in FOLLOW_UPS[case["question"]] | {"none", "repeat"}
+                assert label in FOLLOW_UPS[case["question"]] | {"none", "repeat", "asks_why"}
             case "follow_up":
-                assert label in ("recorded", "repeat")
+                assert label in ("recorded", "repeat", "asks_why")
     if case["step"] == "follow_up":
         assert case["kind"] in FOLLOW_UPS[case["question"]]
     if case["step"].endswith(("_retry", "follow_up")):
@@ -103,7 +103,7 @@ def test_follow_up_offers_no_further_follow_up():
     assert calls(r)[-1] == ("record_answer", {"follow_up": "example"})
     trust = next(q for q in P.questions if q.id == "trust")
     assert r["messages"][-2] == {"role": "assistant", "content": trust.follow_ups["example"].text}
-    assert set(r["tools"][0]["function"]["parameters"]["properties"]) == {"repeat"}
+    assert set(r["tools"][0]["function"]["parameters"]["properties"]) == {"repeat", "asks_why"}
 
 
 TRUST = {"step": "answer", "question": "trust"}
@@ -122,6 +122,7 @@ TRUST = {"step": "answer", "question": "trust"}
         (TRUST, "record_answer", {"follow_up": "none", "repeat": True}, "repeat"),
         ({"step": "follow_up"}, "record_answer", {}, "recorded"),
         ({"step": "follow_up"}, "record_answer", {"repeat": True}, "repeat"),
+        (TRUST, "record_answer", {"follow_up": "doubt", "asks_why": True}, "asks_why"),
         (TRUST, "ask_again", {}, "ask_again"),  # the replies are all transcribed: a miss
         (TRUST, None, {}, "no call"),
     ],

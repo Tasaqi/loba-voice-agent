@@ -81,6 +81,12 @@ text:
   # Merci beaucoup pour vos réponses ! Votre avis est très important. Au revoir !
   close: >-
     Matondi mingi mpo na biyano na yo! Makanisi na yo ezali na ntina mingi. Tikala malamu!
+  # Je recueille seulement l'avis des gens sur les vaccins, pour une recherche. Il n'y a pas de
+  # bonne ou de mauvaise réponse, et vos réponses restent confidentielles. (Said when the caller
+  # asks why, or who is asking, instead of answering; the question follows.)
+  explain: >-
+    Nazali kaka kosangisa makanisi ya bato na ntina ya mangwele, mpo na boyekoli. Eyano ya
+    malamu to ya mabe ezali te, mpe biyano na yo ekobombama na sekele.
   # Désolé, un problème technique est survenu. Merci, et au revoir.
   apology: Bolimbisi, likambo moko ya tekiniki ebimi. Matondi, mpe tikala malamu.
 

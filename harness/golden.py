@@ -120,6 +120,8 @@ def outcome(case: dict, name: str | None, args: dict, interview: Interview) -> o
         return parse_age(args.get("age"))
     if args.get("repeat") is True:
         return "repeat"
+    if args.get("asks_why") is True:
+        return "asks_why"
     if step == "follow_up":
         return "recorded"
     kinds = next(q.follow_ups for q in interview.p.questions if q.id == case["question"])
