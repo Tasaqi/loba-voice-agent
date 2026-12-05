@@ -37,6 +37,10 @@ Tests: `uv run pytest` (no keys needed); more in [tests and evals](docs/details.
   misspellings, Lingala number words and French ("tuku misato na minei" is 34). Every line the
   bot says comes word for word from [`config/lingala.yaml`](config/lingala.yaml), so a native
   speaker can review it all, and its audio is cached, so replies start in under 2 s.
+- **Follow-ups are picked, not written.** Each question has two scripted follow-ups and the LLM
+  picks the one that fits the answer, or none. So a follow-up can't quote a detail the caller
+  said; the trade is reviewable wording, cached audio and sub-2 s replies. LLM-written
+  follow-ups were slower and sometimes wrong (French words, a leading "don't you think…").
 - **French needs nothing extra.** STT accepts Lingala and French, and the bot always answers in
   Lingala.
 - **A new language is a new YAML file**, with no code changes.
