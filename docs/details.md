@@ -81,9 +81,13 @@ interview logic and the language rule.
 ### Golden set
 
 [`harness/golden.py`](../harness/golden.py) sends each reply in
-[`harness/golden.yaml`](../harness/golden.yaml) to GPT-4o as the bot would: the role, the node's
-task prompt, its scripted line and its one function, all built by `flow.Interview`. The result
-is read the way `flow.py` reads it and compared with the label. It needs `OPENAI_API_KEY` only and
+[`harness/golden.yaml`](../harness/golden.yaml) to GPT-4o as the bot would: the role, then the
+turns a live call has had by then (consent given, age 30, each earlier question answered, each
+as the task prompt, the scripted line, the reply and the function call with its result), then the
+node's own task prompt, scripted line and one function, all built by `flow.Interview`. Besides
+each first reply at consent, age and the four questions, it covers the turn after the consent
+re-ask, the last try at the age, and the answer to a follow-up, where no further follow-up is
+offered. The result is read the way `flow.py` reads it and compared with the label. It needs `OPENAI_API_KEY` only and
 exits 1 on any miss. `tests/test_golden.py` checks every label against the profile without a key.
 
 **Results** (5 December 2026, GPT-4o). The first three runs scored 50, 48 and 50 of 54, and the
@@ -131,6 +135,14 @@ both list two: `[how, none]` and `[none, reason]`.
 
 Four runs with that: 57, 56, 57 and 56 of 57. The two misses were single runs: "Malamu." (good)
 got the question repeated instead of a follow-up, and the resolved Covid worry got `worry`.
+
+Those runs sent each reply with its node alone. With the earlier turns of the call in the
+context and 17 new cases for the three later steps (74 in all), four runs scored 73, 71, 73 and
+74 of 74. The new steps were right every run. The new miss: at `trust`, a plain "yes, I trust
+them" or "no, I don't" was twice answered with text instead of a function call. Sampled ten more
+times, one reply was GPT-4o's own follow-up, "Mpo na nini otyelaka bango motema te?" (why don't
+you trust them?), which the bot would speak: an unscripted line. It never happened with the node
+alone, so the earlier turns make the LLM likelier to write a follow-up itself.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier
