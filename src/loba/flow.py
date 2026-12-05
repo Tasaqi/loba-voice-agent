@@ -351,8 +351,8 @@ class Interview:
                 FlowsFunctionSchema(
                     name="record_answer",
                     description=(
-                        "Call when the respondent has finished answering, or asks to hear the "
-                        "question again."
+                        "Call when the respondent has finished answering, asks to hear the "
+                        "question again, or asks about the interview."
                     ),
                     properties={**(follow_up if options else {}), **not_an_answer},
                     required=list(follow_up) if options else [],
