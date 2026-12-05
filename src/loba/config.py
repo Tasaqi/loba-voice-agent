@@ -58,6 +58,7 @@ class Texts(_Strict):
         ineligible: Close for a caller under 18.
         no_age: Close when no age was given after the retries.
         close: Warm close after the last answer.
+        explain: Why the interview asks, said when the caller asks instead of answering.
         apology: Spoken before ending the call on a provider error.
     """
 
@@ -71,6 +72,7 @@ class Texts(_Strict):
     ineligible: str
     no_age: str
     close: str
+    explain: str
     apology: str
 
 

@@ -242,13 +242,16 @@ class Interview:
     async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, Any]:
         """Handle ``record_answer``: store the caller's words, then follow up, move on or close.
 
-        A request to repeat stores nothing: the line just asked is said again.
+        A request to repeat stores nothing: the line just asked is said again. A question about
+        the interview (asks_why) gets the scripted explanation, then the line again.
         """
         i = fm.state["q_index"]
-        if args.get("repeat") is True:
+        asks_why = args.get("asks_why") is True
+        if args.get("repeat") is True or asks_why:
             q = self.p.questions[i]
             kind = fm.state.get("follow_up_kind") if fm.state["follow_ups"] else None
-            await say({"text": q.follow_ups[kind].text if kind else self._question_line(i)}, fm)
+            line = q.follow_ups[kind].text if kind else self._question_line(i)
+            await say({"text": f"{self.p.text.explain} {line}" if asks_why else line}, fm)
             return None, NO_RESPONSE
         context = fm.get_current_context()
         said = caller_words(context)
@@ -326,11 +329,18 @@ class Interview:
                 ),
             }
         }
-        repeat = {
+        not_an_answer = {
             "repeat": {
                 "type": "boolean",
                 "description": "True if they asked to hear the question again, not answering.",
-            }
+            },
+            "asks_why": {
+                "type": "boolean",
+                "description": (
+                    "True if, instead of answering, they ask about the interview itself: why "
+                    "you ask, who you are, what it is for."
+                ),
+            },
         }
         return {
             "name": name,
@@ -344,7 +354,7 @@ class Interview:
                         "Call when the respondent has finished answering, or asks to hear the "
                         "question again."
                     ),
-                    properties={**(follow_up if options else {}), **repeat},
+                    properties={**(follow_up if options else {}), **not_an_answer},
                     required=list(follow_up) if options else [],
                     handler=self.record_answer,
                 ),

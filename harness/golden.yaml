@@ -4,15 +4,17 @@
 # consent: true, false, or unclear (code says the re-ask, or ends the call after the retry).
 # age:     the age in years, or -1 when no clear number was given.
 # answer:  the follow-up kind that fits the answer (see config/lingala.yaml), none when the
-#          answer already explains itself, or repeat (they asked to hear the question again).
+#          answer already explains itself, repeat (they asked to hear the question again), or
+#          asks_why (they asked about the interview instead of answering).
 # A borderline case lists every label that is fine, e.g. [how, none]: either counts as right.
 #
 # The retry steps start from an earlier reply in the same step, `first`:
 # consent_retry: `first` was unclear and code said the re-ask (the last try); labels as consent.
 # age_retry:     `first` gave no age, so the age was asked again (the last try); labels as age.
 # follow_up:     `first` got the follow-up `kind`; the reply is then recorded (no more
-#                follow-ups at the cap of one), or repeat.
+#                follow-ups at the cap of one), repeat or asks_why.
 # An answer or follow-up labelled repeat is record_answer with repeat true: code repeats the line.
+# asks_why is record_answer with asks_why true: code explains the interview, then repeats it.
 # No reply here is untranscribed, so an ask_again call is always a miss.
 #
 # Lingala written by a non-native speaker, like the profile; French or English gloss beside each.
@@ -127,6 +129,9 @@ answer:
       bonne santé. Na lopitalo bayebi mosala na bango.
     expect: none
   - { question: trust, say: "Pardon, répétez la question.", expect: repeat }
+  # why are you asking me that?
+  - { question: trust, say: "Mpo na nini ozali kotuna ngai yango?", expect: asks_why }
+  - { question: concerns, say: "Vous travaillez pour qui ?", expect: asks_why } # who for?
 
   # concerns: worry (a worry or question) or no_worries
   - { question: concerns, say: "Te, nazali na mitungisi te.", expect: no_worries } # no worries
@@ -179,3 +184,8 @@ follow_up:
     say: "Alimbolaka malamu, yango wana nayokaka ye."
     expect: recorded
   - { question: influences, first: "Ngai moko.", kind: unsure, say: "Okoki kozongela?", expect: repeat }
+  - question: trust
+    first: "Te."
+    kind: doubt
+    say: "Pourquoi vous voulez savoir ça ?" # why do you want to know?
+    expect: asks_why

@@ -54,9 +54,9 @@ uv run python -m harness.check_latency          # P50/P95 of the newest call, fa
 
 - **Unit tests** check every rule in code, without audio or an LLM: consent, the 18+ screen,
   retries, the follow-up cap, interruptions, the audio cache and provider errors.
-- **Golden set** ([`harness/golden.yaml`](../harness/golden.yaml)): 74 caller replies in Lingala,
+- **Golden set** ([`harness/golden.yaml`](../harness/golden.yaml)): 77 caller replies in Lingala,
   French and both, each labelled with the function call the bot should make. Each is sent to
-  GPT-4o exactly as the bot sends it, after the earlier turns of a call. It scores 73–74 of 74
+  GPT-4o exactly as the bot sends it, after the earlier turns of a call. It scores 75–76 of 77
   and has led to five fixes so far ([results](#golden-set)).
 - **Evals** run Pipecat's eval tool against the live bot, with text callers (decline, underage,
   code-switch, a hesitant caller) and voice callers (interruptions, a full call)
@@ -203,6 +203,12 @@ sends `tool_choice` too, and scores an `ask_again` call on any of its (transcrib
 miss. Four runs: 73, 74, 73 and 74 of 74; the one miss, twice, was the resolved Covid worry
 getting a `worry` follow-up.
 
+A caller who asks about the interview instead of answering ("why are you asking this?", "who do
+you work for?") is `record_answer(asks_why=true)`: code says a scripted line (I'm only collecting
+opinions, for research; there's no right or wrong answer, and your answers stay confidential),
+then the question again, and stores nothing. Three such replies joined the set. Three runs: 75,
+76 and 76 of 77; the new cases were right every run, and the Covid worry missed every run.
+
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier
 turns, which this set leaves out.
@@ -266,7 +272,8 @@ follow-ups, closes and the "please say that again" line come word for word from 
 a native speaker can review all of them. The LLM must answer every turn with a function call
 (`tool_choice="required"`): with the call's earlier turns in its context, GPT-4o otherwise
 sometimes wrote a follow-up of its own instead of picking one, which the bot would have spoken.
-A caller asking to hear the question again is `record_answer(repeat=true)`, an unclear consent
+A caller asking to hear the question again is `record_answer(repeat=true)`, one asking why
+is `record_answer(asks_why=true)` (a scripted explanation, then the question), an unclear consent
 is `record_consent(answer="unclear")`, and a turn STT could not transcribe is `ask_again`; code
 speaks each line. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
 request (the function call) instead of two. Each question has scripted follow-ups for different

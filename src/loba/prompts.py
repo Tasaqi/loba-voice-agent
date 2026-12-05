@@ -40,5 +40,7 @@ def answer(asked: str) -> str:
     """
     return (
         f'You just asked: "{asked}" Let them answer fully, then call record_answer. If they ask '
-        "you to repeat the question, call record_answer with repeat true."
+        "you to repeat the question, call record_answer with repeat true. If instead of answering "
+        "they ask about the interview itself (why you ask, who you are, what it is for), call "
+        "record_answer with asks_why true."
     )

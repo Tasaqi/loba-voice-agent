@@ -94,6 +94,16 @@ async def test_repeat_says_the_question_again_and_stores_nothing(call):
     assert fm.state["answers"] == {}
 
 
+async def test_asks_why_explains_then_asks_again_and_stores_nothing(call):
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    _, node = await interview.record_answer({"asks_why": True, "follow_up": "doubt"}, fm)
+    assert node is NO_RESPONSE
+    line = f"{PROFILE.text.thanks} {PROFILE.questions[0].text}"
+    assert fm.worker.spoken == [f"{PROFILE.text.explain} {line}"]
+    assert fm.state["answers"] == {}
+
+
 async def test_repeat_after_a_follow_up_says_the_follow_up(call):
     interview, fm = call
     await interview.record_age({"age": 30}, fm)
@@ -175,7 +185,7 @@ async def test_follow_up_fits_the_answer(call, kind):
     assert node["name"] == "follow_up"
     assert says(node) == PROFILE.questions[0].follow_ups[kind].text
     # At the cap the LLM is not offered a follow-up it would pick for nothing.
-    assert set(node["functions"][0].properties) == {"repeat"}
+    assert set(node["functions"][0].properties) == {"repeat", "asks_why"}
 
 
 @pytest.mark.parametrize("pick", ["none", "made_up", ["reason"], None])
