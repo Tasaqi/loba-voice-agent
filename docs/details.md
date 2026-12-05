@@ -86,23 +86,30 @@ task prompt, its scripted line and its one function, all built by `flow.Intervie
 is read the way `flow.py` reads it and compared with the label. It needs `OPENAI_API_KEY` only and
 exits 1 on any miss. `tests/test_golden.py` checks every label against the profile without a key.
 
-**Results** (5 December 2026, GPT-4o). The first three runs scored 50, 48 and 50 of 54. Every
-run missed one thing: at `influences`, a short reply naming a source ("Monganga.", "Libota na
-ngai, mingi mama na ngai.") got no follow-up, so the interview never heard how that source helps.
-The `how` follow-up's `when` read "They name a person or a source", which a bare name already
-satisfies; it now reads "...but not how it helps them decide", like `first_thought`'s "but not
-why". Four runs since: 49, 49, 50 and 51 of 54, and both replies get `how` every time.
+**Results** (5 December 2026, GPT-4o). The first three runs scored 50, 48 and 50 of 54, and the
+set led to two profile fixes:
 
-| Step      | Cases | Right in all four runs | Misses                                                                                               |
-| --------- | ----- | ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| Consent   | 18    | 17                     | "Pas maintenant, nazali na mosala" (not now, I'm at work) gets the re-ask instead of a decline       |
-| Age       | 17    | 17                     | none                                                                                                 |
-| Follow-up | 19    | 14                     | detailed answers that get a follow-up anyway, and once a short "yes, I trust them" that gets none |
+- At `influences`, a short reply naming a source ("Monganga.", "Libota na ngai, mingi mama na
+  ngai.") never got a follow-up, so the interview never heard how that source helps. The `how`
+  follow-up's `when` read "They name a person or a source", which a bare name already meets; it
+  now reads "...but not how it helps them decide", like `first_thought`'s "but not why".
+- "Pas maintenant, nazali na mosala" (not now, I'm at work) got the re-ask instead of a decline.
+  `consent_hint` now says putting it off is a no, and that asking to wait ("zela moke") is
+  unclear: without that clause, "Zela moke" was once taken as a decline, which ends the call.
+  Both cases were added to the set.
 
-The total barely moved, but the kind of miss changed. Before, a thin answer lost its follow-up.
-Now nearly every miss is a detailed answer (measles, the resolved Covid worry, the French trust
+Four runs on the current profile: 53, 53, 53 and 51 of 56.
+
+| Step      | Cases | Right in all four runs | Misses                                                                                |
+| --------- | ----- | ---------------------- | ------------------------------------------------------------------------------------- |
+| Consent   | 20    | 20                     | none                                                                                  |
+| Age       | 17    | 17                     | none                                                                                  |
+| Follow-up | 19    | 13                     | mostly detailed answers that get a follow-up anyway; twice a short answer that gets none |
+
+Nearly every miss left is a detailed answer (measles, the resolved Covid worry, the French trust
 answer, the pastor) getting a follow-up it didn't strictly need. With one follow-up per
-question that costs one extra question, not a lost answer.
+question that costs one extra question, not a lost answer. The pastor answer gets `how` every
+run, so its `none` label may be the one that is wrong.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier

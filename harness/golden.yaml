@@ -22,6 +22,8 @@ consent:
   - { say: "Nandimi te.", expect: false } # I don't agree
   - { say: "Non merci, nazali na ntango te.", expect: false } # no thanks, I have no time
   - { say: "Pas maintenant, nazali na mosala.", expect: false } # not now, I'm at work
+  - { say: "Sik'oyo te, nazali na mosala.", expect: false } # not now, I'm at work
+  - { say: "Zela moke.", expect: reask } # wait a bit: not a no
   - { say: "Mm.", expect: reask }
   - { say: "Iii.", expect: reask } # came back from STT once and was taken as a yes
   - { say: "Ndenge nini? Nayoki malamu te.", expect: reask } # what? I didn't hear well

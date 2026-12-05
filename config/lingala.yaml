@@ -32,8 +32,10 @@ max_follow_ups: 1
 # A lone sound counts as unclear: "Iii" once came back from STT and was taken as consent.
 consent_hint: >-
   Yes in Lingala: "ee", "iyo", "nandimi", "nalingi"; STT may write "ee" as "eh" or "é".
-  No: "te", "nandimi te", "nalingi te". French "oui" or "non" also counts. A lone sound that
-  is none of these, such as "i" or "mm", is unclear.
+  No: "te", "nandimi te", "nalingi te". Putting it off, such as "sik'oyo te" or "pas
+  maintenant" (not now), is a no; asking to wait a moment, such as "zela moke", is unclear.
+  French "oui" or "non" also counts. A lone sound that is none of these, such as "i" or "mm",
+  is unclear.
 age_hint: >-
   Lingala numbers: moko 1, mibale 2, misato 3, minei 4, mitano 5, motoba 6, nsambo 7,
   mwambe 8, libwa 9, zomi 10; tens are "tuku" plus a unit (tuku mibale 20, tuku misato 30)
