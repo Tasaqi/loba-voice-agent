@@ -20,7 +20,6 @@ from pipecat.frames.frames import (
     EndFrame,
     ErrorFrame,
     InterruptionFrame,
-    TranscriptionFrame,
     TTSSpeakFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
@@ -62,7 +61,14 @@ REQUIRED_ENV = ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "OPENAI_API_KEY")
 
 
 def require_env() -> dict[str, str]:
-    """Return the required keys, or raise with a clear message naming the missing ones."""
+    """Read the API keys the bot needs from the environment.
+
+    Returns:
+        Each name in REQUIRED_ENV mapped to its value.
+
+    Raises:
+        RuntimeError: If any key is unset or empty; the message names the missing ones.
+    """
     missing = [k for k in REQUIRED_ENV if not os.getenv(k)]
     if missing:
         raise RuntimeError(
@@ -79,7 +85,10 @@ _shutdown_hooked = False
 
 
 def end_calls_on_shutdown() -> None:
-    """Run once per process: on SIGTERM/SIGINT, end every call, then let the server stop."""
+    """End every call on SIGTERM/SIGINT, then hand the signal to the server's own handler.
+
+    Installs the handlers once per process; later calls do nothing.
+    """
     global _shutdown_hooked
     if _shutdown_hooked:
         return
@@ -97,31 +106,29 @@ def end_calls_on_shutdown() -> None:
         signal.signal(sig, handler)
 
 
-class LanguageObserver(BaseObserver):
-    """Remembers the language STT detected in the latest transcription."""
-
-    def __init__(self):
-        super().__init__(observe_every_push=False)
-        self.last: str | None = None
-
-    async def on_push_frame(self, data: FramePushed):
-        if isinstance(data.frame, TranscriptionFrame) and data.frame.language:
-            self.last = str(data.frame.language)
-
-
 class InterruptionObserver(BaseObserver):
-    """Logs when the caller cuts the bot off while its audio is playing.
+    """Records when the caller cuts the bot off while its audio is playing.
 
     Not AssistantTurnStoppedMessage.interrupted: the assistant turn closes when the LLM text
     ends, seconds before the audio does, so it misses interruptions of the spoken reply.
     """
 
     def __init__(self, record: CallRecord):
+        """Initialize the observer.
+
+        Args:
+            record: The call record whose ``interruptions`` list receives each barge-in time.
+        """
         super().__init__(observe_every_push=False)
         self._record = record
         self._speaking = False
 
     async def on_push_frame(self, data: FramePushed):
+        """Track whether the bot is speaking and log an interruption that cuts it off.
+
+        Args:
+            data: The pushed frame and its source and destination processors.
+        """
         if isinstance(data.frame, BotStartedSpeakingFrame):
             self._speaking = True
         elif isinstance(data.frame, BotStoppedSpeakingFrame):
@@ -137,6 +144,12 @@ async def on_provider_error(record: CallRecord, worker, profile: Profile, error:
 
     shortcut: any pipeline error ends the call; per-provider failover would let it continue
     (docs/details.md, next steps for production).
+
+    Args:
+        record: The call record; its outcome becomes ``provider_error``.
+        worker: The pipeline worker that queues the apology and the end of the call.
+        profile: The language profile with the apology line.
+        error: The provider's error message, kept in the record.
     """
     if record.outcome == "provider_error":
         return
@@ -147,7 +160,13 @@ async def on_provider_error(record: CallRecord, worker, profile: Profile, error:
 
 
 async def finish_record(record: CallRecord, state: dict, themes_client) -> None:
-    """Fill the record from the flow state and write it. Runs once the pipeline has ended."""
+    """Fill the record from the flow state and write it. Runs once the pipeline has ended.
+
+    Args:
+        record: The call record built during the call.
+        state: The flow manager's state: consent, age, answers and outcome.
+        themes_client: An ``openai.AsyncOpenAI`` client for theme extraction.
+    """
     if record.outcome != "provider_error":
         record.outcome = state.get("outcome", "disconnected")
     record.consent = state.get("consent")
@@ -159,8 +178,13 @@ async def finish_record(record: CallRecord, state: dict, themes_client) -> None:
     logger.info(f"Call record written to {write_record(record)}")
 
 
-async def bot(runner_args: RunnerArguments):
-    """Session entry point discovered and called by pipecat.runner.run."""
+async def run_bot(runner_args: RunnerArguments, http: aiohttp.ClientSession):
+    """Run one interview call, then write its record.
+
+    Args:
+        runner_args: The runner's session arguments, including the transport to use.
+        http: The HTTP session for the TTS requests; the caller closes it.
+    """
     env = require_env()
     profile = load_profile()
     record = CallRecord(profile=profile.language)
@@ -174,14 +198,13 @@ async def bot(runner_args: RunnerArguments):
         },
     )
 
-    # Lingala first, French as a secondary language; STT reports which one each turn used.
+    # Lingala first, French as a secondary language, so a code-switched turn stays on one engine.
     stt = ElevenLabsRealtimeSTTService(
         api_key=env["ELEVENLABS_API_KEY"],
         # How long a finished turn waits for the final transcript. Pipecat's default (0.41 s)
         # is shorter than the 0.4-0.6 s measured on Lingala calls, so turns closed early and
         # the late transcript opened a second turn. A turn still ends as soon as it arrives.
         ttfs_p99_latency=1.0,
-        include_language_detection=True,
         settings=ElevenLabsRealtimeSTTService.Settings(
             language=profile.language_code,
             secondary_languages=profile.stt_secondary_languages,
@@ -196,11 +219,11 @@ async def bot(runner_args: RunnerArguments):
     # Lingala) proved unreliable: the WebSocket TTS rejects them, and Text-to-Dialogue sometimes
     # ended a context with no audio, mostly after an interruption, which ended the call.
     # Scripted lines replay from tts_cache/ after their first call: no TTS round trip.
-    http = aiohttp.ClientSession()
     tts = CachedLinesTTS(
         scripted=[
             *profile.text.model_dump().values(),
-            *(line for q in profile.questions for line in (q.text, q.follow_up)),
+            *(q.text for q in profile.questions),
+            *(f.text for q in profile.questions for f in q.follow_ups.values()),
         ],
         cache_dir="tts_cache",
         api_key=env["ELEVENLABS_API_KEY"],
@@ -227,8 +250,12 @@ async def bot(runner_args: RunnerArguments):
                     )
                 ],
             ),
-            # Speech STT could not transcribe gets one "please repeat", never silence.
-            empty_user_turn=EmptyUserTurnConfig(idle_prompt=prompts.unheard(profile)),
+            # Speech STT could not transcribe gets one scripted "please repeat", never silence,
+            # whether or not it cut the bot off (Pipecat's default for that case is LLM-worded).
+            empty_user_turn=EmptyUserTurnConfig(
+                idle_prompt=prompts.unheard(profile),
+                interrupted_prompt=prompts.unheard(profile),
+            ),
         ),
     )
     user_aggregator, assistant_aggregator = aggregators
@@ -246,11 +273,10 @@ async def bot(runner_args: RunnerArguments):
     )
 
     latency = UserBotLatencyObserver()
-    languages = LanguageObserver()
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
-        observers=[latency, languages, InterruptionObserver(record)],
+        observers=[latency, InterruptionObserver(record)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     flow_manager = FlowManager(worker=worker, llm=llm, context_aggregator=aggregators)
@@ -272,9 +298,7 @@ async def bot(runner_args: RunnerArguments):
         # strategy None = ended by the stop timeout, not by end-of-turn detection.
         logger.info(f"User turn ended by {strategy}, transcribed: {bool(message.content)}")
         if message.content:
-            record.transcript.append(
-                Turn(role="user", text=message.content, language=languages.last, t=record.elapsed())
-            )
+            record.transcript.append(Turn(role="user", text=message.content, t=record.elapsed()))
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
@@ -306,13 +330,23 @@ async def bot(runner_args: RunnerArguments):
         await runner.run()
     finally:
         _calls.discard(runner)
-        await http.close()
     if not connected:  # e.g. WebRTC never connected: nothing happened, so no record
         logger.info(f"No caller connected, call {record.call_id} not recorded")
         return
     # Short timeout: the record is written only after themes, even when OpenAI is down.
     themes_client = AsyncOpenAI(api_key=env["OPENAI_API_KEY"], timeout=15, max_retries=1)
     await finish_record(record, flow_manager.state, themes_client)
+
+
+async def bot(runner_args: RunnerArguments):
+    """Session entry point discovered and called by pipecat.runner.run.
+
+    Args:
+        runner_args: The runner's session arguments, including the transport to use.
+    """
+    # Closed however the call ends, including when its setup fails.
+    async with aiohttp.ClientSession() as http:
+        await run_bot(runner_args, http)
 
 
 if __name__ == "__main__":

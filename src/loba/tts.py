@@ -17,7 +17,20 @@ from pipecat.utils.context.word_timestamp_tracker import WordTime
 
 
 class CachedLinesTTS(ElevenLabsHttpTTSService):
+    """ElevenLabs HTTP TTS that replays scripted sentences from a disk cache.
+
+    Relies on two fields of ElevenLabsHttpTTSService in Pipecat 1.17, ``_cumulative_time`` and
+    ``_previous_text``, which have no public API. tests/test_tts.py fails if they are renamed.
+    """
+
     def __init__(self, *, scripted: list[str], cache_dir: str | Path, **kwargs):
+        """Initialize the service.
+
+        Args:
+            scripted: The fixed lines whose sentences may be cached.
+            cache_dir: Folder for the cached audio; created if missing.
+            **kwargs: Arguments for ElevenLabsHttpTTSService.
+        """
         super().__init__(**kwargs)
         self._scripted = scripted
         self._dir = Path(cache_dir)
@@ -30,6 +43,7 @@ class CachedLinesTTS(ElevenLabsHttpTTSService):
         return bool(text) and any(text in line for line in self._scripted)
 
     def _path(self, text: str) -> Path:
+        """Cache file for a sentence: keyed by voice, model, language and sample rate too."""
         s = self._settings
         key = f"{s.voice}|{s.model}|{s.language}|{self.sample_rate}|{text.strip()}"
         return self._dir / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
@@ -41,6 +55,7 @@ class CachedLinesTTS(ElevenLabsHttpTTSService):
         includes_inter_frame_spaces: bool | None = None,
         pre_merge_tokens: bool = False,
     ):
+        """Record word timings during a synthesis that will be cached, then pass them on."""
         if self._recording is not None:
             self._recording.append([list(word_times), includes_inter_frame_spaces])
         await super().add_word_timestamps(
@@ -48,6 +63,15 @@ class CachedLinesTTS(ElevenLabsHttpTTSService):
         )
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
+        """Play a cached sentence, or synthesize it and cache it if it is scripted.
+
+        Args:
+            text: One sentence to speak.
+            context_id: The audio context the sentence belongs to.
+
+        Yields:
+            Audio frames, and any error frame from the synthesis.
+        """
         path = self._path(text) if self.cacheable(text) else None
         start = self._cumulative_time  # word times run on across a turn's sentences
         if path and path.exists():
@@ -80,4 +104,8 @@ class CachedLinesTTS(ElevenLabsHttpTTSService):
                 "words": words,
                 "duration": self._cumulative_time - start,
             }
-            path.write_text(json.dumps(cached, ensure_ascii=False))
+            # Written aside, then swapped in: a reader never sees half a file, and a crash
+            # mid-write leaves no broken entry for later calls.
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cached, ensure_ascii=False))
+            tmp.replace(path)

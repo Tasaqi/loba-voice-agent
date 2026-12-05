@@ -14,19 +14,31 @@ from pipecat.flows import FlowManager, FlowsFunctionSchema, NodeConfig
 from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame
 
 from loba import prompts
-from loba.config import Profile
+from loba.config import FollowUp, Profile
 from loba.record import Outcome
 
 MIN_AGE = 18
 
 
 def after_consent(agreed: bool) -> Literal["age", "declined"]:
+    """Next step after the consent reply: the age question, or the polite close."""
     return "age" if agreed else "declined"
 
 
 def after_age(
     age: int | None, retries: int, max_retries: int
 ) -> Literal["questions", "ineligible", "reask", "no_age"]:
+    """Next step after the age reply.
+
+    Args:
+        age: The parsed age, or None when no clear age was given.
+        retries: How many times the age was already asked again.
+        max_retries: The profile's limit on asking again.
+
+    Returns:
+        ``questions`` for 18 and over, ``ineligible`` under 18, ``reask`` to ask again, or
+        ``no_age`` when the retries are used up.
+    """
     if age is None:
         return "reask" if retries < max_retries else "no_age"
     return "questions" if age >= MIN_AGE else "ineligible"
@@ -35,13 +47,32 @@ def after_age(
 def after_answer(
     follow_ups_used: int, wants_follow_up: bool, max_follow_ups: int, is_last: bool
 ) -> Literal["follow_up", "next_question", "close"]:
+    """Next step after an answer.
+
+    Args:
+        follow_ups_used: Follow-ups already asked for this question.
+        wants_follow_up: Whether the LLM picked a follow-up for the answer.
+        max_follow_ups: The profile's follow-up cap per question.
+        is_last: Whether this was the last question.
+
+    Returns:
+        ``follow_up`` while under the cap, else ``close`` after the last question, else
+        ``next_question``.
+    """
     if wants_follow_up and follow_ups_used < max_follow_ups:
         return "follow_up"
     return "close" if is_last else "next_question"
 
 
 def parse_age(value: Any) -> int | None:
-    """The LLM sends -1 (or junk) for an unclear age; only a plausible age counts."""
+    """Turn the LLM's age argument into an age.
+
+    Args:
+        value: The ``age`` argument; the LLM sends -1 (or junk) for an unclear age.
+
+    Returns:
+        The age when it is a number between 1 and 119, else None.
+    """
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     age = int(value)
@@ -53,13 +84,24 @@ async def say(action: dict, fm: FlowManager) -> None:
 
     Not Flows' tts_say: framed as LLM output, the line also reaches the context, the transcript
     and the text-mode evals, which only see LLM text.
+
+    Args:
+        action: The action config; ``text`` is the line to speak.
+        fm: The flow manager whose worker queues the frames.
     """
     text = LLMTextFrame(action["text"])
     await fm.worker.queue_frames([LLMFullResponseStartFrame(), text, LLMFullResponseEndFrame()])
 
 
 def caller_words(messages: list[dict]) -> str:
-    """The caller's latest turn(s) in the LLM context: what they just said, word for word."""
+    """Return what the caller just said, word for word.
+
+    Args:
+        messages: The LLM context, oldest first.
+
+    Returns:
+        The caller's latest turn(s) after the last bot line, joined with spaces.
+    """
     said: list[str] = []
     for m in reversed(messages):
         if m.get("role") == "tool" or m.get("tool_calls"):
@@ -73,7 +115,28 @@ def caller_words(messages: list[dict]) -> str:
     return " ".join(reversed(said))
 
 
+def cut_off(messages: list[dict], line: str) -> bool:
+    """Return whether the caller talked over ``line`` before hearing all of it.
+
+    An interrupted bot turn reaches the context as only the words that played, so a cut-off
+    line is a strict word-for-word start of ``line``.
+
+    Args:
+        messages: The LLM context, oldest first.
+        line: The scripted line the current node spoke.
+
+    Returns:
+        True if the bot's latest spoken text is a cut-off start of ``line``.
+    """
+    for m in reversed(messages):
+        if m.get("role") == "assistant" and isinstance(m.get("content"), str):
+            heard, full = m["content"].split(), line.split()
+            return 0 < len(heard) < len(full) and full[: len(heard)] == heard
+    return False
+
+
 def speak(text: str) -> list[dict]:
+    """Pre-actions that speak a scripted line with the ``say`` action."""
     return [{"type": "say", "text": text, "handler": say}]
 
 
@@ -81,9 +144,15 @@ class Interview:
     """Builds the Flows nodes for one call. Answers and the outcome go in flow_manager.state."""
 
     def __init__(self, profile: Profile):
+        """Initialize the interview.
+
+        Args:
+            profile: The language profile with the lines and questions.
+        """
         self.p = profile
 
     def start(self) -> NodeConfig:
+        """Return the first node: greeting and consent."""
         return {
             "name": "consent",
             "role_message": self.p.role,
@@ -102,6 +171,7 @@ class Interview:
         }
 
     async def record_consent(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_consent``: go to the age question, or close if they declined."""
         agreed = args.get("agreed") is True
         fm.state["consent"] = agreed
         if after_consent(agreed) == "declined":
@@ -109,6 +179,7 @@ class Interview:
         return None, self._age_node(f"{self.p.text.thanks} {self.p.text.ask_age}")
 
     async def record_age(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_age``: start the questions, ask again, or close."""
         age = parse_age(args.get("age"))
         retries = fm.state.get("age_retries", 0)
         match after_age(age, retries, self.p.max_age_retries):
@@ -125,17 +196,32 @@ class Interview:
                 return None, self._question_node(0)
 
     async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
+        """Handle ``record_answer``: store the caller's words, then follow up, move on or close."""
         i = fm.state["q_index"]
-        said = caller_words(fm.get_current_context())
+        context = fm.get_current_context()
+        said = caller_words(context)
+        unheard = fm.state["follow_ups"] == 0 and cut_off(context, self._question_line(i))
+        if unheard and fm.state.get("reasked") != i:
+            # A split answer: the caller kept talking over the next question, so it went
+            # unheard. Their words finish the previous answer, and the question is asked again,
+            # once: a caller who talks over it again is taken to be answering.
+            fm.state["reasked"] = i
+            if fm.state["answers"]:
+                list(fm.state["answers"].values())[-1].append(said)
+            return None, self._question_node(i)
         fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)
         is_last = i == len(self.p.questions) - 1
-        wants = args.get("wants_follow_up") is True
-        match after_answer(fm.state["follow_ups"], wants, self.p.max_follow_ups, is_last):
+        options = self.p.questions[i].follow_ups
+        choice = options.get(str(args.get("follow_up")))  # "none" or junk: no follow-up
+        match after_answer(
+            fm.state["follow_ups"], choice is not None, self.p.max_follow_ups, is_last
+        ):
             case "follow_up":
                 fm.state["follow_ups"] += 1
                 can_follow_up = fm.state["follow_ups"] < self.p.max_follow_ups
-                line = self.p.questions[i].follow_up
-                return None, self._answer_node("follow_up", line, can_follow_up)
+                return None, self._answer_node(
+                    "follow_up", choice.text, options if can_follow_up else None
+                )
             case "next_question":
                 fm.state.update(q_index=i + 1, follow_ups=0)
                 return None, self._question_node(i + 1)
@@ -161,16 +247,26 @@ class Interview:
             ],
         }
 
-    def _question_node(self, index: int) -> NodeConfig:
-        line = f"{self.p.text.thanks} {self.p.questions[index].text}"
-        return self._answer_node(self.p.questions[index].id, line, self.p.max_follow_ups > 0)
+    def _question_line(self, index: int) -> str:
+        return f"{self.p.text.thanks} {self.p.questions[index].text}"
 
-    def _answer_node(self, name: str, line: str, can_follow_up: bool) -> NodeConfig:
-        # At the cap the field is gone, so the LLM isn't asked a question code would ignore.
+    def _question_node(self, index: int) -> NodeConfig:
+        line = self._question_line(index)
+        q = self.p.questions[index]
+        return self._answer_node(q.id, line, q.follow_ups if self.p.max_follow_ups > 0 else None)
+
+    def _answer_node(self, name: str, line: str, options: dict[str, FollowUp] | None) -> NodeConfig:
+        # The LLM picks a scripted follow-up by the kind of answer; code speaks it. At the cap
+        # (options empty) the field is gone, so the LLM isn't asked a question code would ignore.
+        kinds = "; ".join(f"{k}: {o.when}" for k, o in (options or {}).items())
         follow_up = {
-            "wants_follow_up": {
-                "type": "boolean",
-                "description": "True if the answer was short or vague.",
+            "follow_up": {
+                "type": "string",
+                "enum": ["none", *(options or {})],
+                "description": (
+                    "The follow-up that fits the answer, or none if the answer already explains "
+                    f"itself in some detail. {kinds}"
+                ),
             }
         }
         return {
@@ -182,8 +278,8 @@ class Interview:
                 FlowsFunctionSchema(
                     name="record_answer",
                     description="Call when the respondent has finished answering.",
-                    properties=follow_up if can_follow_up else {},
-                    required=list(follow_up) if can_follow_up else [],
+                    properties=follow_up if options else {},
+                    required=list(follow_up) if options else [],
                     handler=self.record_answer,
                 )
             ],

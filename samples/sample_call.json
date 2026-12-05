@@ -11,121 +11,101 @@
     {
       "role": "bot",
       "text": "Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?",
-      "language": null,
       "t": 21.13
     },
     {
       "role": "user",
       "text": "Eh,",
-      "language": "fr",
       "t": 30.04
     },
     {
       "role": "bot",
       "text": "Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.",
-      "language": null,
       "t": 38.39
     },
     {
       "role": "user",
       "text": "Eh. Nalengi Kosala Ankete.",
-      "language": "fr",
       "t": 49.57
     },
     {
       "role": "bot",
       "text": "Matondi. Ozali na mibu boni?",
-      "language": null,
       "t": 54.16
     },
     {
       "role": "user",
       "text": "Eh, nazalina mbula tuku mibale na mibale.",
-      "language": "fr",
       "t": 63.66
     },
     {
       "role": "bot",
       "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?",
-      "language": null,
       "t": 71.74
     },
     {
       "role": "user",
       "text": "Kaka li solo ya mama. Ndege a lobi sokimwana azuaki maladi tote. Lokola, mwana ya Moïse azuaki fievre tango mosusu.",
-      "language": "fr",
       "t": 86.8
     },
     {
       "role": "bot",
       "text": "Ebele, okoki kotuba lisusu matata oyo ekómelaki mwana ya Moïse?",
-      "language": null,
       "t": 94.84
     },
     {
       "role": "user",
       "text": "Mwana ya Moïse azalaki na fievre makasi sima ya kozwa mangwele. Ekomisa ngai na kanisaka mingi liboso ya kotikela bana ngai mangwele. Nzo kande. Natayama ezali makasi na ba maminisi na centre de santé.",
-      "language": "fr",
       "t": 118.17
     },
     {
       "role": "bot",
       "text": "Matondi. Ozali kotyela mangwele oyo bapesaka na lopitalo motema? Mpo na nini?",
-      "language": null,
       "t": 127.22
     },
     {
       "role": "user",
       "text": "Je fais confiance au vaccin à la clinique parce que les infirmières sont très professionnelles. Elles prennent soin des enfants et elles sont toujours prêtes à expliquer les choses.",
-      "language": "fr",
       "t": 140.94
     },
     {
       "role": "bot",
       "text": "Matondi. Ozali na mitungisi to mituna na ntina ya mangwele?",
-      "language": null,
       "t": 147.73
     },
     {
       "role": "user",
       "text": "Naponi Kondima Yango.",
-      "language": "fr",
       "t": 165.89
     },
     {
       "role": "bot",
       "text": "Matondi. Nani to nini esalisaka yo kozwa mokano ya kozwa mangwele to te: libota, monganga, lingomba, to basango?",
-      "language": null,
       "t": 177.79
     },
     {
       "role": "user",
       "text": "Ntango mosusu, makambo ya libota mingi lisolo ya mama ebeta motema. Kasi, baki monoko na maminisi yambo. Na centre de santé Mbala mingi.",
-      "language": "fr",
       "t": 194.18
     },
     {
       "role": "bot",
       "text": "Nalingi mayele, okoki koloba lolenge nini bamesa ya maminisi ezali kobeta motema na yo?",
-      "language": null,
       "t": 203.98
     },
     {
       "role": "user",
       "text": "Bamaminisi Bazali. Holambola malamu malamu. No patience.",
-      "language": "fr",
       "t": 213.34
     },
     {
       "role": "user",
       "text": "Na pe min dengue, na zali koyoka etebana, na ngai baza na maboko ya malamu.",
-      "language": "fr",
       "t": 223.24
     },
     {
       "role": "bot",
       "text": "Matondi mingi mpo na biyano na yo! Makanisi na yo ezali na ntina mingi. Tikala malamu!",
-      "language": null,
       "t": 231.24
     }
   ],

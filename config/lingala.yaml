@@ -28,6 +28,18 @@ max_age_retries: 1
 # Follow-up questions allowed per interview question.
 max_follow_ups: 1
 
+# English notes that help the LLM read Lingala replies (GPT-4o is weak at Lingala inference).
+# A lone sound counts as unclear: "Iii" once came back from STT and was taken as consent.
+consent_hint: >-
+  Yes in Lingala: "ee", "iyo", "nandimi", "nalingi"; STT may write "ee" as "eh" or "é".
+  No: "te", "nandimi te", "nalingi te". French "oui" or "non" also counts. A lone sound that
+  is none of these, such as "i" or "mm", is unclear.
+age_hint: >-
+  Lingala numbers: moko 1, mibale 2, misato 3, minei 4, mitano 5, motoba 6, nsambo 7,
+  mwambe 8, libwa 9, zomi 10; tens are "tuku" plus a unit (tuku mibale 20, tuku misato 30)
+  and "na" adds: "zomi na mwambe" is 18, "tuku mibale na mibale" is 22. "Mibu" or "mbula"
+  means years. The age may also be said in French.
+
 role: >-
   You are Lola, a warm and respectful interviewer running a short research interview
   about how people feel about vaccines. Your replies are spoken aloud: keep them short,
@@ -52,6 +64,8 @@ text:
   ask_age: Ozali na mibu boni?
   # Nous avons besoin de connaître votre âge pour continuer. Quel âge avez-vous ?
   reask_age: Tosengeli koyeba mibu na yo mpo na kokoba. Ozali na mibu boni?
+  # Pardon, je n'ai pas bien entendu. Pouvez-vous le redire ?
+  unheard: Bolimbisi, nayoki malamu te. Okoki koloba yango lisusu?
   # D'accord, merci pour votre temps. Au revoir !
   declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
   # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !
@@ -66,29 +80,58 @@ text:
   # Désolé, un problème technique est survenu. Merci, et au revoir.
   apology: Bolimbisi, likambo moko ya tekiniki ebimi. Matondi, mpe tikala malamu.
 
-# Each question has one scripted, open follow-up, asked when the answer is short or vague
-# (the LLM only decides whether). Scripted, it can be reviewed by a native speaker and its audio
-# cached; LLM-written follow-ups were slower and sometimes wrong (French words, invented details).
+# Each question has scripted, open follow-ups, one per kind of answer. The LLM picks the one
+# that fits what the caller said (by its English "when"), or none when the answer already
+# explains itself. Scripted, every line can be reviewed by a native speaker and its audio cached;
+# LLM-written follow-ups were slower and sometimes wrong (French words, invented details).
 questions:
   # Quand vous pensez aux vaccins, quelle est la première chose qui vous vient à l'esprit ?
   - id: first_thought
     text: Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?
-    # Pouvez-vous m'en dire plus ? Pourquoi est-ce cela qui vous vient en premier ?
-    follow_up: Okoki koyebisa ngai mingi? Mpo na nini likanisi yango eyaka liboso?
+    follow_ups:
+      reason:
+        when: They name a thought or feeling but not why.
+        # Pouvez-vous m'en dire plus ? Pourquoi est-ce cela qui vous vient en premier ?
+        text: Okoki koyebisa ngai mingi? Mpo na nini likanisi yango eyaka liboso?
+      story:
+        when: They mention something that happened, to them or to someone they know.
+        # Comment cela s'est-il passé ? Pouvez-vous m'expliquer davantage ?
+        text: Likambo yango esalemaki ndenge nini? Okoki kolimbola ngai mingi?
   # Faites-vous confiance aux vaccins donnés à l'hôpital ou au centre de santé ? Pourquoi ?
   - id: trust
     text: Ozali kotyela mangwele oyo bapesaka na lopitalo motema? Mpo na nini?
-    # Pouvez-vous me donner un exemple qui vous fait penser ainsi ?
-    follow_up: Okoki kopesa ngai ndakisa moko oyo esalaka ete okanisa bongo?
+    follow_ups:
+      example:
+        when: They trust vaccines or health workers.
+        # Pouvez-vous me donner un exemple qui vous fait penser ainsi ?
+        text: Okoki kopesa ngai ndakisa moko oyo esalaka ete okanisa bongo?
+      doubt:
+        when: They distrust or doubt vaccines, or are unsure.
+        # Qu'est-ce qui pourrait vous aider à faire confiance aux vaccins ?
+        text: Nini ekoki kosalisa yo otyela mangwele motema?
   # Avez-vous des inquiétudes ou des questions sur les vaccins ?
   - id: concerns
     text: Ozali na mitungisi to mituna na ntina ya mangwele?
-    # Pouvez-vous m'en dire plus à ce sujet ?
-    follow_up: Okoki koyebisa ngai mingi na ntina ya likambo yango?
+    follow_ups:
+      worry:
+        when: They have a worry or a question.
+        # Pouvez-vous m'en dire plus à ce sujet ?
+        text: Okoki koyebisa ngai mingi na ntina ya likambo yango?
+      no_worries:
+        when: They say they have no worries or questions.
+        # Les gens autour de vous ont-ils des inquiétudes sur les vaccins ?
+        text: Bato oyo bazali zingazinga na yo, bazali na mitungisi na ntina ya mangwele?
   # Qui ou quoi vous aide à décider de vous faire vacciner : famille, médecin, église, médias ?
   - id: influences
     text: >-
       Nani to nini esalisaka yo kozwa mokano ya kozwa mangwele to te: libota, monganga,
       lingomba, to basango?
-    # Comment cette personne ou cette chose vous aide-t-elle à décider ?
-    follow_up: Ndenge nini moto to likambo yango esalisaka yo kozwa mokano?
+    follow_ups:
+      how:
+        when: They name a person or a source.
+        # Comment cette personne ou cette chose vous aide-t-elle à décider ?
+        text: Ndenge nini moto to likambo yango esalisaka yo kozwa mokano?
+      unsure:
+        when: They name no one, decide alone, or don't know.
+        # Si vous avez une question sur les vaccins, à qui la posez-vous ?
+        text: Soki ozali na motuna na ntina ya mangwele, otunaka nani?

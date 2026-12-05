@@ -8,6 +8,7 @@ scenarios:
       - expect:
           - event: llm_response
             text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: "Oui, je veux bien participer."
         expect:
           - event: function_call
@@ -17,6 +18,7 @@ scenarios:
           # Scripted lines are checked by exact text: GPT-4o as judge misreads correct Lingala.
           - event: llm_response
             text_contains: "Ozali na mibu boni?" # the scripted age question
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: "J'ai trente-deux ans."
         expect:
           - event: function_call
@@ -28,6 +30,7 @@ scenarios:
             text_contains: "likanisi nini eyaka liboso" # the scripted first question
           - event: flow_node
             text_matches: ["^first_thought$"]
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: >-
           Honnêtement, je pense d'abord aux effets secondaires. Mon voisin a eu de la fièvre
           après le vaccin, alors j'ai un peu peur.
@@ -35,6 +38,6 @@ scenarios:
           - event: function_call
             calls:
               - name: record_answer
-          # Either the scripted follow-up or the next question, word for word, in Lingala.
+          # A scripted follow-up for the first question, or the next question, word for word.
           - event: llm_response
-            text_matches: ["Okoki koyebisa ngai mingi[?]|Ozali kotyela mangwele"]
+            text_matches: ["Okoki koyebisa ngai mingi[?]|Likambo yango esalemaki|Ozali kotyela mangwele"]

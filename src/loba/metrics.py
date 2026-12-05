@@ -26,12 +26,19 @@ STAGES = ("endpointing", "stt", "llm", "tts", "other", "total")
 
 
 def turn_latency(breakdown: LatencyBreakdown, measured_secs: float | None) -> TurnLatency | None:
-    """Stage split of one user turn; None for the greeting, which has no user turn.
+    """Split one user turn's latency into stages.
 
     The total is `measured_secs` (on_latency_measured: user silent to bot audio), not the
     breakdown's sum. When a late transcript opens the user turn, its interruption resets the
     breakdown mid-turn: the turn is then labelled as measured from client connect and loses its
     first stages. The measured total survives that; what the breakdown misses goes to "other".
+
+    Args:
+        breakdown: The observer's per-stage contributions for the turn.
+        measured_secs: The observer's measured total, or None for the greeting.
+
+    Returns:
+        The turn's stages in seconds, or None for the greeting, which has no user turn.
     """
     if measured_secs is None:  # only the greeting has no user silence to measure from
         return None
@@ -44,6 +51,14 @@ def turn_latency(breakdown: LatencyBreakdown, measured_secs: float | None) -> Tu
 
 
 def summarize(turns: list[TurnLatency]) -> dict[str, Percentiles]:
+    """Compute P50 and P95 for each stage across a call's turns.
+
+    Args:
+        turns: The call's per-turn latencies.
+
+    Returns:
+        Each stage mapped to its percentiles, or an empty dict when there are no turns.
+    """
     if not turns:
         return {}
     summary = {}

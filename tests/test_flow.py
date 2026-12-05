@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from loba.config import DEFAULT_PROFILE, load_profile
-from loba.flow import Interview, after_age, after_answer, caller_words, parse_age
+from loba.flow import Interview, after_age, after_answer, caller_words, cut_off, parse_age
 
 PROFILE = load_profile(DEFAULT_PROFILE)
 
@@ -75,7 +75,8 @@ async def test_full_interview_caps_follow_ups(call):
     node = None
     # The LLM asks for a follow-up after every answer; code must cap it.
     for _ in range(50):
-        _, node = await interview.record_answer({"wants_follow_up": True}, fm)
+        kind = next(iter(PROFILE.questions[fm.state["q_index"]].follow_ups))
+        _, node = await interview.record_answer({"follow_up": kind}, fm)
         asked.append(node["name"])
         if node["name"].startswith("end_"):
             break
@@ -99,17 +100,57 @@ async def test_scripted_lines_are_given_word_for_word(call):
     _, node = await interview.record_age({"age": 30}, fm)
     for q in PROFILE.questions:
         assert says(node) == f"{t.thanks} {q.text}"
-        _, node = await interview.record_answer({"wants_follow_up": False}, fm)
+        _, node = await interview.record_answer({"follow_up": "none"}, fm)
 
 
-async def test_follow_up_is_scripted(call):
+@pytest.mark.parametrize("kind", list(PROFILE.questions[0].follow_ups))
+async def test_follow_up_fits_the_answer(call, kind):
+    """The LLM picks the kind of follow-up; code speaks that one, word for word."""
+    interview, fm = call
+    _, node = await interview.record_age({"age": 30}, fm)
+    offered = node["functions"][0].properties["follow_up"]["enum"]
+    assert offered == ["none", *PROFILE.questions[0].follow_ups]
+    _, node = await interview.record_answer({"follow_up": kind}, fm)
+    assert node["name"] == "follow_up"
+    assert says(node) == PROFILE.questions[0].follow_ups[kind].text
+    # At the cap the LLM is not offered a follow-up it would pick for nothing.
+    assert node["functions"][0].properties == {}
+
+
+@pytest.mark.parametrize("pick", ["none", "made_up", ["reason"], None])
+async def test_no_or_unknown_follow_up_moves_on(call, pick):
     interview, fm = call
     await interview.record_age({"age": 30}, fm)
-    _, node = await interview.record_answer({"wants_follow_up": True}, fm)
-    assert node["name"] == "follow_up"
-    assert says(node) == PROFILE.questions[0].follow_up
-    # At the cap the LLM is not offered a follow-up it would write for nothing.
-    assert node["functions"][0].properties == {}
+    _, node = await interview.record_answer({"follow_up": pick}, fm)
+    assert node["name"] == PROFILE.questions[1].id
+
+
+async def test_question_talked_over_is_asked_again(call):
+    """A split answer cuts the next question off after "Matondi.": the caller never heard it."""
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    await interview.record_answer({"follow_up": "none"}, fm)  # first answer: "a"
+    q1, q2 = PROFILE.questions[1], PROFILE.questions[2]
+    line = f"{PROFILE.text.thanks} {q1.text}"
+    context = [
+        {"role": "assistant", "content": PROFILE.text.thanks},
+        {"role": "user", "content": "b"},
+    ]
+    fm.get_current_context = lambda: context
+    _, node = await interview.record_answer({"follow_up": "none"}, fm)
+    assert says(node) == line
+    assert fm.state["answers"] == {PROFILE.questions[0].id: ["a", "b"]}
+    # Talked over again: asked only once, so the reply now counts as the answer.
+    _, node = await interview.record_answer({"follow_up": "none"}, fm)
+    assert node["name"] == q2.id
+    assert fm.state["answers"][q1.id] == ["b"]
+
+
+def test_please_repeat_line_is_no_cut_off_question():
+    line = f"{PROFILE.text.thanks} {PROFILE.questions[1].text}"
+    assert cut_off([{"role": "assistant", "content": PROFILE.text.thanks}], line)
+    assert not cut_off([{"role": "assistant", "content": PROFILE.text.unheard}], line)
+    assert not cut_off([{"role": "assistant", "content": line}], line)
 
 
 def test_answer_is_the_callers_own_words():
