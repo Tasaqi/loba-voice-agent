@@ -125,10 +125,18 @@ Lingala; only free-form behaviour is judged by the LLM. The text evals passed 4/
 `interruption` passed with both barge-ins logged, before the per-answer follow-ups and the
 talked-over re-ask; the rerun waits on ElevenLabs quota. [Scenarios and results](docs/details.md#evals).
 
+A golden set, [`harness/golden.yaml`](harness/golden.yaml), checks the LLM's one job on its own:
+54 caller replies in Lingala, French and both, each labelled with the function call flow.py
+should get (consent yes, no or re-ask; the age; the follow-up the answer needs). It sends each one
+as the bot's own GPT-4o request, with no bot or audio running, in a few seconds. Three runs
+scored 48 to 50 of 54: consent and age were right in all but one reply, and every miss was in the
+follow-up choice ([results](docs/details.md#golden-set)).
+
 ```sh
 uv run python -m loba.bot                                                              # terminal 1
 uv run --group evals python -m pipecat.evals run harness/scripts --logs-dir eval_logs  # terminal 2
 uv run --group evals python -m pipecat.evals run harness/audio/interruption.yaml --audio --record-dir eval_logs
+uv run python -m harness.golden                 # golden set; no bot needed, OPENAI_API_KEY only
 uv run python -m harness.check_latency          # newest call record: P50/P95 per stage, fails if P95 >= 2 s
 ```
 

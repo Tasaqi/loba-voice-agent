@@ -78,6 +78,32 @@ reply talks over the line it answers. Interruptions and speech are covered only 
 scenarios; the text scenarios test the
 interview logic and the language rule.
 
+### Golden set
+
+[`harness/golden.py`](../harness/golden.py) sends each reply in
+[`harness/golden.yaml`](../harness/golden.yaml) to GPT-4o as the bot would: the role, the node's
+task prompt, its scripted line and its one function, all built by `flow.Interview`. The result
+is read the way `flow.py` reads it and compared with the label. It needs `OPENAI_API_KEY` only and
+exits 1 on any miss. `tests/test_golden.py` checks every label against the profile without a key.
+
+**Results** (5 December 2026, three runs, GPT-4o): 50, 48 and 50 of 54.
+
+| Step      | Cases | Right in all three runs | Misses                                                                                       |
+| --------- | ----- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| Consent   | 18    | 17                      | "Pas maintenant, nazali na mosala" (not now, I'm at work) re-asked once instead of declining |
+| Age       | 17    | 17                      | none                                                                                         |
+| Follow-up | 19    | 12                      | see below                                                                                    |
+
+- **Every run:** at `influences`, a short reply naming a source ("Monganga.", "Libota na ngai,
+  mingi mama na ngai.") gets no follow-up, where `how` should ask how that source helps.
+- **Two runs of three, label open to question:** a resolved Covid worry got `no_worries`, and a
+  long answer about the pastor got `how` though it already says how.
+- **Once each:** "Bokono." (illness), "Ee, nazali kotyela bango motema." and the measles answer.
+
+The labels were written by a non-native speaker and need native review, and each run gives each
+reply one sample, so a single miss can be noise. A live call's context also holds the earlier
+turns, which this set leaves out.
+
 ## The sample call
 
 This describes [`samples/sample_call.json`](../samples/sample_call.json), recorded before the
@@ -226,6 +252,7 @@ For production I'd decide on:
 | `tests/`                                        | Unit tests (no keys)                                         |
 | `harness/scripts/`                              | Text eval scenarios                                          |
 | `harness/audio/`                                | Voice eval scenarios: interruption, full simulated call      |
+| `harness/golden.py`, `golden.yaml`              | Golden set: labelled replies scored against the bot's LLM call |
 | `harness/check_latency.py`                      | P50/P95 per stage for a call record, 2 s P95 gate            |
 | `harness/llm.py`, `voice.py`, `*.yaml`          | GPT-4o judge, ElevenLabs caller voice and transcriber        |
 | `samples/`                                      | Real call records                                            |
