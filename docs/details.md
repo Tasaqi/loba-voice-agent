@@ -110,17 +110,21 @@ lost theirs, the worse miss. The rule now reads "none only if the answer runs to
 sentence and already says why or how... A single short sentence, even one that names a worry or
 something that happened, gets the follow-up that fits it". Four runs: 52, 54, 53 and 53 of 56.
 
-| Step      | Cases | Right in all four runs | Misses                                                                         |
-| --------- | ----- | ---------------------- | ------------------------------------------------------------------------------ |
-| Consent   | 20    | 19                     | "Bon, ok, tokoki kosala yango" (ok, we can do it) re-asked in three runs       |
-| Age       | 17    | 17                     | none                                                                           |
-| Follow-up | 19    | 16                     | measles and pastor answers every run, the Covid answer once: all extra follow-ups |
+In those runs "Bon, ok, tokoki kosala yango" (ok, we can do it) got the consent re-ask three
+times out of four: after the "not now" hint, the LLM grew wary of anything short of a plain yes.
+`consent_hint` now says "ok" or "d'accord" is a yes unless they also ask to wait, and
+"Ok, zela moke" (ok, wait a bit) was added to check the second half. Four runs on the current
+profile: 57, 56, 56 and 56 of 57.
 
-No short answer lost its follow-up in these runs. The measles answer is one long sentence with
-a "because", which the rule doesn't cover; the pastor answer gets `how` under every wording, so
-its `none` label may be wrong. The consent re-ask began with the "not now" hint (one run in
-four then): the hint makes the LLM warier of anything short of a plain yes. It costs a willing
-caller one re-ask.
+| Step      | Cases | Right in all four runs | Misses                                                      |
+| --------- | ----- | ---------------------- | ----------------------------------------------------------- |
+| Consent   | 21    | 21                     | none                                                        |
+| Age       | 17    | 17                     | none                                                        |
+| Follow-up | 19    | 17                     | an extra follow-up on the pastor (3 runs) and measles (1 run) answers |
+
+No short answer lost its follow-up. The measles answer is one long sentence with a "because",
+which the rule doesn't cover; the pastor answer gets `how` under every wording, so its `none`
+label may be wrong.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier

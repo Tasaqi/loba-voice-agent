@@ -126,12 +126,13 @@ Lingala; only free-form behaviour is judged by the LLM. The text evals passed 4/
 talked-over re-ask; the rerun waits on ElevenLabs quota. [Scenarios and results](docs/details.md#evals).
 
 A golden set, [`harness/golden.yaml`](harness/golden.yaml), checks the LLM's one job on its own:
-56 caller replies in Lingala, French and both, each labelled with the function call flow.py
+57 caller replies in Lingala, French and both, each labelled with the function call flow.py
 should get (consent yes, no or re-ask; the age; the follow-up the answer needs). It sends each one
-as the bot's own GPT-4o request, with no bot or audio running, in a few seconds. It led to three
+as the bot's own GPT-4o request, with no bot or audio running, in a few seconds. It led to four
 fixes (a one-word source got no follow-up; "not now" was re-asked, not declined; detailed
-answers got follow-ups they didn't need). Four runs since scored 52 to 54 of 56, with no short
-answer losing its follow-up ([results](docs/details.md#golden-set)).
+answers got follow-ups they didn't need; "ok" was re-asked, not taken as a yes). Four runs since
+scored 56 or 57 of 57, consent and age right every time, with no short answer losing its
+follow-up ([results](docs/details.md#golden-set)).
 
 ```sh
 uv run python -m loba.bot                                                              # terminal 1
