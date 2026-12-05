@@ -1,0 +1,158 @@
+{
+  "call_id": "a1425864c084",
+  "profile": "Lingala",
+  "started_at": "2026-12-04T22:24:24.044626Z",
+  "ended_at": "2026-12-04T22:25:11.831041Z",
+  "outcome": "disconnected",
+  "error": null,
+  "consent": true,
+  "age": 41,
+  "transcript": [
+    {
+      "role": "bot",
+      "text": "Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya",
+      "language": null,
+      "t": 7.21
+    },
+    {
+      "role": "user",
+      "text": "Je n'ai pas compris. Pouvez-vous répéter, s'il vous plaît ?",
+      "language": "fr",
+      "t": 9.53
+    },
+    {
+      "role": "bot",
+      "text": "Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.",
+      "language": null,
+      "t": 17.07
+    },
+    {
+      "role": "user",
+      "text": "I, Nalingi.",
+      "language": "fr",
+      "t": 22.5
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ozali na mibu boni?",
+      "language": null,
+      "t": 25.62
+    },
+    {
+      "role": "user",
+      "text": "J'ai 41 ans.",
+      "language": "fr",
+      "t": 28.66
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ntango okanisi mangwele, likanisi nini",
+      "language": null,
+      "t": 33.49
+    },
+    {
+      "role": "user",
+      "text": "Pardon, je n'ai pas bien entendu la question.",
+      "language": "fr",
+      "t": 34.47
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?",
+      "language": null,
+      "t": 40.7
+    },
+    {
+      "role": "user",
+      "text": "Manguela et Batelaka, bana nabiso na bokono.",
+      "language": "fr",
+      "t": 45.87
+    },
+    {
+      "role": "bot",
+      "text": "Okoki",
+      "language": null,
+      "t": 46.97
+    }
+  ],
+  "answers": {
+    "first_thought": [
+      "Manguela et Batelaka, bana nabiso na bokono."
+    ]
+  },
+  "themes": [
+    "protection from illness"
+  ],
+  "interruptions": [
+    7.21,
+    33.48
+  ],
+  "latency": [
+    {
+      "endpointing": 0.747,
+      "stt": 0.301,
+      "llm": 0.895,
+      "tts": 0.038,
+      "other": 0.004,
+      "total": 1.984
+    },
+    {
+      "endpointing": 0.211,
+      "stt": 0.289,
+      "llm": 0.932,
+      "tts": 0.016,
+      "other": 0.011,
+      "total": 1.459
+    },
+    {
+      "endpointing": 0.21,
+      "stt": 0.292,
+      "llm": 0.825,
+      "tts": 0.019,
+      "other": 0.015,
+      "total": 1.36
+    },
+    {
+      "endpointing": 0.22,
+      "stt": 0.304,
+      "llm": 0.717,
+      "tts": 0.013,
+      "other": 0.006,
+      "total": 1.26
+    },
+    {
+      "endpointing": 0.208,
+      "stt": 0.342,
+      "llm": 0.784,
+      "tts": 0.009,
+      "other": 0.007,
+      "total": 1.35
+    }
+  ],
+  "latency_summary": {
+    "endpointing": {
+      "p50": 0.211,
+      "p95": 0.642
+    },
+    "stt": {
+      "p50": 0.301,
+      "p95": 0.334
+    },
+    "llm": {
+      "p50": 0.825,
+      "p95": 0.925
+    },
+    "tts": {
+      "p50": 0.016,
+      "p95": 0.034
+    },
+    "other": {
+      "p50": 0.007,
+      "p95": 0.014
+    },
+    "total": {
+      "p50": 1.36,
+      "p95": 1.879
+    }
+  }
+}

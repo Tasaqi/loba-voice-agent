@@ -1,8 +1,8 @@
 """ElevenLabs HTTP TTS that replays scripted sentences from disk instead of synthesizing them.
 
-Every scripted line (greeting, questions, closes) is fixed text, so after its first call it
-plays with no TTS round trip. The audio is stored with its word timings, so an interrupted line
-still keeps only the words the caller heard. LLM-written follow-ups are never cached.
+Every scripted line (greeting, questions, follow-ups, closes) is fixed text, so after its first
+call it plays with no TTS round trip. The audio is stored with its word timings, so an
+interrupted line still keeps only the words the caller heard. LLM text is never cached.
 """
 
 import base64
