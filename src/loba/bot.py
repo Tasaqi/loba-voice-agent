@@ -236,7 +236,9 @@ async def run_bot(runner_args: RunnerArguments, http: aiohttp.ClientSession):
     )
 
     aggregators = LLMContextAggregatorPair(
-        LLMContext(),
+        # The LLM must answer every turn with a function call, so it can never speak a line of
+        # its own; code speaks every line (flow.py).
+        LLMContext(tool_choice="required"),
         user_params=LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(),
             # Interrupting the bot takes a few words, so backchannels don't cut it off.

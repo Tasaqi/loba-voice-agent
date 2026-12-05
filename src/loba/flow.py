@@ -4,13 +4,16 @@ Two layers. The rule functions decide every transition and import nothing from P
 rules are enforced in code, not left to the LLM. Interview turns them into Pipecat Flows nodes:
 the LLM only extracts facts (agreed? age? short answer?) through function calls.
 
-Scripted lines are spoken by code, with the `say` action, so a turn costs one LLM request: the
-function call. Answers are the caller's transcribed words, not an LLM paraphrase.
+The LLM never speaks. Every node forces a function call (the context's tool_choice is
+"required", set in bot.py), and code speaks every line with the `say` action: the node's line,
+the consent re-ask, a repeated question and the "please say that again" line (`ask_again`). So
+no line the LLM writes reaches the caller, and a turn costs one LLM request: the function call.
+Answers are the caller's transcribed words, not an LLM paraphrase.
 """
 
 from typing import Any, Literal
 
-from pipecat.flows import FlowManager, FlowsFunctionSchema, NodeConfig
+from pipecat.flows import NO_RESPONSE, FlowManager, FlowsFunctionSchema, NodeConfig
 from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame
 
 from loba import prompts
@@ -20,9 +23,25 @@ from loba.record import Outcome
 MIN_AGE = 18
 
 
-def after_consent(agreed: bool) -> Literal["age", "declined"]:
-    """Next step after the consent reply: the age question, or the polite close."""
-    return "age" if agreed else "declined"
+def after_consent(
+    answer: Any, retries: int, max_retries: int
+) -> Literal["age", "declined", "reask", "no_consent"]:
+    """Next step after the consent reply.
+
+    Args:
+        answer: The LLM's reading of the reply: ``yes``, ``no`` or ``unclear`` (junk is unclear).
+        retries: How many times consent was already asked again.
+        max_retries: The profile's limit on asking again.
+
+    Returns:
+        ``age`` for a yes, ``declined`` for a no, ``reask`` to ask again, or ``no_consent`` when
+        the retries are used up.
+    """
+    if answer == "yes":
+        return "age"
+    if answer == "no":
+        return "declined"
+    return "reask" if retries < max_retries else "no_consent"
 
 
 def after_age(
@@ -163,20 +182,45 @@ class Interview:
                 FlowsFunctionSchema(
                     name="record_consent",
                     description="Record whether the respondent agrees to take part.",
-                    properties={"agreed": {"type": "boolean"}},
-                    required=["agreed"],
+                    properties={"answer": {"type": "string", "enum": ["yes", "no", "unclear"]}},
+                    required=["answer"],
                     handler=self.record_consent,
-                )
+                ),
+                self._ask_again(),
             ],
         }
 
-    async def record_consent(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
-        """Handle ``record_consent``: go to the age question, or close if they declined."""
-        agreed = args.get("agreed") is True
-        fm.state["consent"] = agreed
-        if after_consent(agreed) == "declined":
-            return None, self._end(fm, "declined_consent", self.p.text.declined)
-        return None, self._age_node(f"{self.p.text.thanks} {self.p.text.ask_age}")
+    async def record_consent(self, args: dict, fm: FlowManager) -> tuple[None, Any]:
+        """Handle ``record_consent``: go to the age question, ask again once, or close."""
+        retries = fm.state.get("consent_retries", 0)
+        match after_consent(args.get("answer"), retries, self.p.max_consent_retries):
+            case "reask":
+                fm.state["consent_retries"] = retries + 1
+                await say({"text": self.p.text.reask_consent}, fm)
+                return None, NO_RESPONSE
+            case "age":
+                fm.state["consent"] = True
+                return None, self._age_node(f"{self.p.text.thanks} {self.p.text.ask_age}")
+            case "declined":
+                fm.state["consent"] = False
+                return None, self._end(fm, "declined_consent", self.p.text.declined)
+            case "no_consent":
+                fm.state["consent"] = False
+                return None, self._end(fm, "no_consent", self.p.text.declined)
+
+    async def ask_again(self, args: dict, fm: FlowManager) -> tuple[None, Any]:
+        """Handle ``ask_again``: say the scripted "please say that again", stay on this step."""
+        await say({"text": self.p.text.unheard}, fm)
+        return None, NO_RESPONSE
+
+    def _ask_again(self) -> FlowsFunctionSchema:
+        return FlowsFunctionSchema(
+            name="ask_again",
+            description="Call only when told the respondent's speech was not recognized.",
+            properties={},
+            required=[],
+            handler=self.ask_again,
+        )
 
     async def record_age(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
         """Handle ``record_age``: start the questions, ask again, or close."""
@@ -195,9 +239,17 @@ class Interview:
                 fm.state.update(age=age, q_index=0, follow_ups=0, answers={})
                 return None, self._question_node(0)
 
-    async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, NodeConfig]:
-        """Handle ``record_answer``: store the caller's words, then follow up, move on or close."""
+    async def record_answer(self, args: dict, fm: FlowManager) -> tuple[None, Any]:
+        """Handle ``record_answer``: store the caller's words, then follow up, move on or close.
+
+        A request to repeat stores nothing: the line just asked is said again.
+        """
         i = fm.state["q_index"]
+        if args.get("repeat") is True:
+            q = self.p.questions[i]
+            kind = fm.state.get("follow_up_kind") if fm.state["follow_ups"] else None
+            await say({"text": q.follow_ups[kind].text if kind else self._question_line(i)}, fm)
+            return None, NO_RESPONSE
         context = fm.get_current_context()
         said = caller_words(context)
         unheard = fm.state["follow_ups"] == 0 and cut_off(context, self._question_line(i))
@@ -212,12 +264,14 @@ class Interview:
         fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)
         is_last = i == len(self.p.questions) - 1
         options = self.p.questions[i].follow_ups
-        choice = options.get(str(args.get("follow_up")))  # "none" or junk: no follow-up
+        kind = str(args.get("follow_up"))
+        choice = options.get(kind)  # "none" or junk: no follow-up
         match after_answer(
             fm.state["follow_ups"], choice is not None, self.p.max_follow_ups, is_last
         ):
             case "follow_up":
                 fm.state["follow_ups"] += 1
+                fm.state["follow_up_kind"] = kind
                 can_follow_up = fm.state["follow_ups"] < self.p.max_follow_ups
                 return None, self._answer_node(
                     "follow_up", choice.text, options if can_follow_up else None
@@ -243,7 +297,8 @@ class Interview:
                     },
                     required=["age"],
                     handler=self.record_age,
-                )
+                ),
+                self._ask_again(),
             ],
         }
 
@@ -271,6 +326,12 @@ class Interview:
                 ),
             }
         }
+        repeat = {
+            "repeat": {
+                "type": "boolean",
+                "description": "True if they asked to hear the question again, not answering.",
+            }
+        }
         return {
             "name": name,
             "task_messages": [{"role": "developer", "content": prompts.answer(line)}],
@@ -279,11 +340,15 @@ class Interview:
             "functions": [
                 FlowsFunctionSchema(
                     name="record_answer",
-                    description="Call when the respondent has finished answering.",
-                    properties=follow_up if options else {},
+                    description=(
+                        "Call when the respondent has finished answering, or asks to hear the "
+                        "question again."
+                    ),
+                    properties={**(follow_up if options else {}), **repeat},
                     required=list(follow_up) if options else [],
                     handler=self.record_answer,
-                )
+                ),
+                self._ask_again(),
             ],
         }
 

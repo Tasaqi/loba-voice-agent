@@ -8,7 +8,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Outcome = Literal[
-    "completed", "declined_consent", "ineligible", "no_age", "provider_error", "disconnected"
+    "completed",
+    "declined_consent",
+    "no_consent",
+    "ineligible",
+    "no_age",
+    "provider_error",
+    "disconnected",
 ]
 
 

@@ -24,12 +24,12 @@ flowchart LR
     O[Observers:<br/>latency, turns,<br/>interruptions] -.-> R[(call_records/<br/>id.json)]
 ```
 
-The LLM never makes up what the bot says. It listens and extracts facts through one function
-call per turn (did they agree? what age? was the answer thin?). Plain Python in
-[`flow.py`](src/loba/flow.py) decides the next step and speaks the next line word for word from
-the language profile. The LLM speaks only two fixed lines itself, also word for word: the
-consent re-ask and "please say that again". So the rules hold whatever the LLM says, and every
-line can be reviewed by a native speaker.
+The LLM never speaks. It listens and extracts facts through one function call per turn (did
+they agree? what age? was the answer thin? did they ask to hear it again?), and it is not allowed
+to answer any other way (`tool_choice="required"`). Plain Python in [`flow.py`](src/loba/flow.py)
+decides the next step and speaks every line word for word from the language profile, re-asks and
+"please say that again" included. So the rules hold whatever the LLM says, no line it writes can
+reach the caller, and every line can be reviewed by a native speaker.
 
 ## Requirements checklist
 
@@ -38,7 +38,7 @@ line can be reviewed by a native speaker.
 | 1  | Dockerized Python agent with Pipecat              | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`bot.py`](src/loba/bot.py) | `docker compose up --build`, talk at http://localhost:7860/client                                                                                                  |
 | 2  | Local browser WebRTC (no SIP, cloud or custom UI) | SmallWebRTC + the runner's built-in client                                                             | The video opens the built-in client                                                                                                                                  |
 | 3  | Lingala interview on vaccine perceptions          | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py)                    | Sample transcripts are in Lingala                                                                                                                                    |
-| 4  | Greeting and verbal consent                       | `consent` node, [`flow.py`](src/loba/flow.py)                                                       | `test_no_consent_ends_politely`; [`decline.yaml`](harness/scripts/decline.yaml)                                                                                   |
+| 4  | Greeting and verbal consent                       | `consent` node, [`flow.py`](src/loba/flow.py); an unclear reply is asked once more, then ends the call | `test_no_consent_ends_politely`, `test_unclear_consent_reasks_once_then_ends`; [`decline.yaml`](harness/scripts/decline.yaml)                                     |
 | 5  | 18+ eligibility check                             | `age` node; `after_age` rule in code                                                               | `test_under_18_screened_out` (16, 17), `test_adult_continues` (18, 30), `test_unclear_age_reasks_then_ends`; [`underage.yaml`](harness/scripts/underage.yaml) |
 | 6  | Open questions with natural follow-up             | Question nodes; scripted follow-ups per kind of answer (trusts / doubts, worried / not…); the LLM picks the one that fits | `test_follow_up_fits_the_answer`, `test_full_interview_caps_follow_ups`; sample transcript                                                                         |
 | 7  | Warm close                                        | `end_completed` node, `end_conversation` action                                                    | Video and sample transcript                                                                                                                                          |
@@ -106,8 +106,9 @@ Stopping the container ends live calls first, so their records are still written
 uv run pytest                   # no keys needed; runs in CI
 ```
 
-The unit tests prove the rules without audio or an LLM: no consent ends the call, 16 and 17 are
-screened out, an unclear age is asked once more and then ends the call, the follow-up picked
+The unit tests prove the rules without audio or an LLM: no consent ends the call, an unclear
+consent or age is asked once more and then ends the call, 16 and 17 are screened out, a request
+to repeat or an unheard turn gets its scripted line from code, the follow-up picked
 for the answer is spoken word for word and stops at the cap, a question the caller talked over is
 asked again, an answer is stored as the caller's own words, only scripted sentences are
 cached as audio, a provider error ends the call with an apology and a `provider_error` record,
@@ -133,8 +134,9 @@ earlier turns of the call, with no bot or audio running, in a few seconds. It le
 fixes (a one-word source got no follow-up; "not now" was re-asked, not declined; detailed
 answers got follow-ups they didn't need; "ok" was re-asked, not taken as a yes). Two borderline
 answers accept either follow-up choice. Four runs scored 71 to 74 of 74, consent and age right
-every time; with the call's earlier turns in context, GPT-4o sometimes writes its own follow-up
-instead of picking one ([results](docs/details.md#golden-set)).
+every time. With the call's earlier turns in context, GPT-4o sometimes wrote its own follow-up
+instead of picking one; the LLM now must call a function every turn, and four runs since scored
+73 or 74 of 74 ([results](docs/details.md#golden-set)).
 
 ```sh
 uv run python -m loba.bot                                                              # terminal 1
@@ -171,16 +173,20 @@ its own prompt and functions. The LLM fills in function arguments; [`flow.py`](s
 picks the next node with plain rules that are unit-tested. Consent, the 18+ screen, the age
 retry and the follow-up cap are decided in code, not by the LLM.
 
-**Every line is scripted.** The greeting, re-asks, questions, follow-ups, closes and the "please
-say that again" line come word for word from the profile, so a native speaker can review all of
-them. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
+**Every line is scripted, and the LLM can't speak.** The greeting, re-asks, questions,
+follow-ups, closes and the "please say that again" line come word for word from the profile, so
+a native speaker can review all of them. The LLM must answer every turn with a function call
+(`tool_choice="required"`): with the call's earlier turns in its context, GPT-4o otherwise
+sometimes wrote a follow-up of its own instead of picking one, which the bot would have spoken.
+A caller asking to hear the question again is `record_answer(repeat=true)`, an unclear consent
+is `record_consent(answer="unclear")`, and a turn STT could not transcribe is `ask_again`; code
+speaks each line. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
 request (the function call) instead of two. Each question has scripted follow-ups for different
 kinds of answer: a caller who trusts vaccines is asked for an example, one who doubts them what
 would help them trust; a worry is explored, "no worries" turns to the people around them. In that
 same function call the LLM picks the one that fits (by an English description), or none when the
 answer already says why or how in more than a sentence, and code asks it at most once. So the
-follow-up responds to the
-answer at no extra latency. LLM-written follow-ups were slower and sometimes wrong (French
+follow-up responds to the answer at no extra latency. LLM-written follow-ups were slower and sometimes wrong (French
 words, invented details, a leading "don't you think…"). The stored answer is the caller's transcribed words, not an LLM
 paraphrase.
 

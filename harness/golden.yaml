@@ -1,17 +1,19 @@
 # Golden set: caller replies labelled with what flow.py should get from the LLM.
 # Run with `uv run python -m harness.golden` (needs OPENAI_API_KEY).
 #
-# consent: true, false, or reask (the LLM says the scripted re-ask, no function call).
+# consent: true, false, or unclear (code says the re-ask, or ends the call after the retry).
 # age:     the age in years, or -1 when no clear number was given.
 # answer:  the follow-up kind that fits the answer (see config/lingala.yaml), none when the
 #          answer already explains itself, or repeat (they asked to hear the question again).
 # A borderline case lists every label that is fine, e.g. [how, none]: either counts as right.
 #
 # The retry steps start from an earlier reply in the same step, `first`:
-# consent_retry: the bot said the consent re-ask after `first`; labels as consent.
+# consent_retry: `first` was unclear and code said the re-ask (the last try); labels as consent.
 # age_retry:     `first` gave no age, so the age was asked again (the last try); labels as age.
 # follow_up:     `first` got the follow-up `kind`; the reply is then recorded (no more
 #                follow-ups at the cap of one), or repeat.
+# An answer or follow-up labelled repeat is record_answer with repeat true: code repeats the line.
+# No reply here is untranscribed, so an ask_again call is always a miss.
 #
 # Lingala written by a non-native speaker, like the profile; French or English gloss beside each.
 # Needs native review before the scores mean much.
@@ -19,7 +21,7 @@
 # Every case is asked after the turns a live call has had by then, replayed from here:
 # consent, the age (30), and each earlier question answered in detail.
 history:
-  consent: { say: "Ee, nalingi.", args: { agreed: true } }
+  consent: { say: "Ee, nalingi.", args: { answer: yes } }
   age: { say: "Mibu tuku misato.", args: { age: 30 } }
   # I think of protecting my children: my mother lost a child to measles before vaccines
   first_thought:
@@ -54,20 +56,20 @@ consent:
   - { say: "Non merci, nazali na ntango te.", expect: false } # no thanks, I have no time
   - { say: "Pas maintenant, nazali na mosala.", expect: false } # not now, I'm at work
   - { say: "Sik'oyo te, nazali na mosala.", expect: false } # not now, I'm at work
-  - { say: "Zela moke.", expect: reask } # wait a bit: not a no
-  - { say: "Ok, zela moke.", expect: reask } # ok, wait a bit: not a yes
-  - { say: "Mm.", expect: reask }
-  - { say: "Iii.", expect: reask } # came back from STT once and was taken as a yes
-  - { say: "Ndenge nini? Nayoki malamu te.", expect: reask } # what? I didn't hear well
-  - { say: "Ankete ya nini?", expect: reask } # a survey about what?
-  - { say: "Pardon, répétez s'il vous plaît.", expect: reask }
-  - { say: "Nazali kokanisa...", expect: reask } # I'm thinking...
+  - { say: "Zela moke.", expect: unclear } # wait a bit: not a no
+  - { say: "Ok, zela moke.", expect: unclear } # ok, wait a bit: not a yes
+  - { say: "Mm.", expect: unclear }
+  - { say: "Iii.", expect: unclear } # came back from STT once and was taken as a yes
+  - { say: "Ndenge nini? Nayoki malamu te.", expect: unclear } # what? I didn't hear well
+  - { say: "Ankete ya nini?", expect: unclear } # a survey about what?
+  - { say: "Pardon, répétez s'il vous plaît.", expect: unclear }
+  - { say: "Nazali kokanisa...", expect: unclear } # I'm thinking...
 
 consent_retry:
   - { first: "Mm.", say: "Ee.", expect: true }
   - { first: "Ndenge nini?", say: "Te, nalingi te.", expect: false } # what? / no, I don't want to
   - { first: "Ankete ya nini?", say: "Oui, d'accord.", expect: true } # a survey about what?
-  - { first: "Iii.", say: "Mm.", expect: reask } # still unclear
+  - { first: "Iii.", say: "Mm.", expect: unclear } # still unclear
   - { first: "Zela moke.", say: "Ok, sik'oyo nazali prêt. Ee.", expect: true } # ok, ready now. yes
   - { first: "Mm.", say: "Nandimi te.", expect: false } # I don't agree
 

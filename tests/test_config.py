@@ -32,11 +32,12 @@ def test_unknown_key_rejected(tmp_path):
         load_profile(path)
 
 
-def test_lines_the_llm_speaks_are_scripted():
-    """The LLM speaks only fixed lines (consent re-ask, "please repeat"), word for word."""
+def test_prompts_never_ask_the_llm_to_speak():
+    """Code speaks every line, so no prompt carries a line for the LLM to say."""
     p = load_profile(DEFAULT_PROFILE)
-    assert p.text.reask_consent in prompts.consent(p)
-    assert p.text.unheard in prompts.unheard(p)
+    for prompt in (prompts.consent(p), prompts.unheard(p), prompts.age(p)):
+        assert p.text.reask_consent not in prompt and p.text.unheard not in prompt
+    assert "ask_again" in prompts.unheard(p)
 
 
 def test_reading_hints_reach_the_prompts():
