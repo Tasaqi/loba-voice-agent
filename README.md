@@ -33,9 +33,10 @@ Tests: `uv run pytest` (no keys needed); more in [tests and evals](docs/details.
 - **The rules live in code, not the prompt.** The LLM only reads each reply through a function
   call: yes or no, the age, which follow-up fits. Python decides the next step, so consent and
   the 18+ check can't be skipped.
-- **The LLM never speaks.** Every line comes word for word from
-  [`config/lingala.yaml`](config/lingala.yaml), so a native speaker can review it all. Each
-  line's audio is cached, so replies start in under 2 s.
+- **The LLM listens; code speaks.** The LLM understands what the caller meant, through STT
+  misspellings, Lingala number words and French ("tuku misato na minei" is 34). Every line the
+  bot says comes word for word from [`config/lingala.yaml`](config/lingala.yaml), so a native
+  speaker can review it all, and its audio is cached, so replies start in under 2 s.
 - **French needs nothing extra.** STT accepts Lingala and French, and the bot always answers in
   Lingala.
 - **A new language is a new YAML file**, with no code changes.
