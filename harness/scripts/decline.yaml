@@ -14,7 +14,7 @@ scenarios:
           - event: function_call
             calls:
               - name: record_consent
-                args: { agreed: false }
+                args: { answer: "no" }
           # The end node hangs up in pre_actions, before its flow_node event is sent, so
           # the check is that the LLM says nothing more and the call ends.
           - event: response

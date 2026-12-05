@@ -28,15 +28,6 @@ from loba.config import load_profile
 from loba.flow import Interview, parse_age
 
 GOLDEN = Path(__file__).with_name("golden.yaml")
-# What the step's outcome is when the LLM speaks instead of calling its function.
-NO_CALL = {
-    "consent": "reask",
-    "consent_retry": "reask",
-    "age": "no call",
-    "age_retry": "no call",
-    "answer": "repeat",
-    "follow_up": "repeat",
-}
 ACK = json.dumps({"status": "acknowledged"})  # what a finished Flows function call leaves
 
 
@@ -75,9 +66,9 @@ def context(interview: Interview, history: dict, case: dict) -> tuple[list[dict]
     if step == "consent":
         return [*opening(node), said], node
     if step == "consent_retry":
-        retry = [{"role": "user", "content": case["first"]}]
-        retry.append({"role": "assistant", "content": p.text.reask_consent})
-        return [*opening(node), *retry, said], node
+        unclear = turn(node, case["first"], {"answer": "unclear"}, 0)
+        re_ask = {"role": "assistant", "content": p.text.reask_consent}  # spoken by code
+        return [*unclear, re_ask, said], node
 
     done = turn(node, history["consent"]["say"], history["consent"]["args"], 0)
     node = interview._age_node(f"{p.text.thanks} {p.text.ask_age}")
@@ -114,18 +105,21 @@ def request(interview: Interview, history: dict, case: dict) -> dict:
             {"type": "function", "function": f.to_function_schema().to_default_dict()}
             for f in node["functions"]
         ],
+        "tool_choice": "required",  # as bot.py sets it: the LLM may only call a function
     }
 
 
-def outcome(case: dict, args: dict | None, interview: Interview) -> object:
-    """What flow.py makes of the function call (None when the LLM spoke instead)."""
+def outcome(case: dict, name: str | None, args: dict, interview: Interview) -> object:
+    """What flow.py makes of the function call ``name`` (None when the LLM spoke instead)."""
     step = case["step"]
-    if args is None:
-        return NO_CALL[step]
+    if name is None or name == "ask_again":
+        return name or "no call"  # every case is a transcribed reply: neither is right
     if step.startswith("consent"):
-        return args.get("agreed") is True
+        return {"yes": True, "no": False}.get(args.get("answer"), "unclear")
     if step.startswith("age"):
         return parse_age(args.get("age"))
+    if args.get("repeat") is True:
+        return "repeat"
     if step == "follow_up":
         return "recorded"
     kinds = next(q.follow_ups for q in interview.p.questions if q.id == case["question"])
@@ -147,8 +141,10 @@ async def score(cases: list[dict], history: dict, interview: Interview) -> list[
         async with limit:
             r = await client.chat.completions.create(**request(interview, history, case))
         calls = r.choices[0].message.tool_calls
-        args = json.loads(calls[0].function.arguments or "{}") if calls else None
-        return outcome(case, args, interview)
+        if not calls:
+            return outcome(case, None, {}, interview)
+        fn = calls[0].function
+        return outcome(case, fn.name, json.loads(fn.arguments or "{}"), interview)
 
     return await asyncio.gather(*(one(c) for c in cases))
 

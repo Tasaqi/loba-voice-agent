@@ -14,7 +14,7 @@ scenarios:
           - event: function_call
             calls:
               - name: record_consent
-                args: { agreed: true }
+                args: { answer: "yes" }
           # The node speaks its scripted line as it is entered, just before the flow_node event.
           - event: llm_response
             text_contains: "Ozali na mibu boni?" # the scripted age question

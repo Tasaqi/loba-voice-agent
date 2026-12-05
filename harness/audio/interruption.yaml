@@ -23,7 +23,7 @@ scenarios:
           - event: function_call
             calls:
               - name: record_consent
-                args: { agreed: true }
+                args: { answer: "yes" }
           - event: response
       # No wait for the reply here: the next turn talks over the first question.
       - user: "J'ai quarante et un ans."

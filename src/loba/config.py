@@ -84,6 +84,7 @@ class Profile(_Strict):
         tts_model: ElevenLabs TTS model id.
         min_words_interrupt: Words the caller must say to interrupt the bot.
         max_turn_wait_secs: Silence before Smart Turn ends the caller's turn.
+        max_consent_retries: How many times an unclear consent reply is asked again.
         max_age_retries: How many times the age question is asked again.
         max_follow_ups: Follow-ups per question.
         consent_hint: English note on the yes and no words, for reading the consent reply.
@@ -99,6 +100,7 @@ class Profile(_Strict):
     tts_model: str
     min_words_interrupt: int = Field(ge=1)
     max_turn_wait_secs: float = Field(gt=0)
+    max_consent_retries: int = Field(ge=0)
     max_age_retries: int = Field(ge=0)
     max_follow_ups: int = Field(ge=0)
     consent_hint: str

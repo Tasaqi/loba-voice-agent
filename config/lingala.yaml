@@ -23,6 +23,8 @@ min_words_interrupt: 3
 # speaker who pauses mid-thought.
 max_turn_wait_secs: 0.8
 
+# Unclear consent replies re-asked this many times before the call ends.
+max_consent_retries: 1
 # Unclear age answers re-asked this many times before the call ends.
 max_age_retries: 1
 # Follow-up questions allowed per interview question.

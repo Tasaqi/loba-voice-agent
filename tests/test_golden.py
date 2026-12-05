@@ -45,7 +45,7 @@ def test_label_is_one_the_flow_can_produce(case):
     for label in labels:
         match case["step"]:
             case "consent" | "consent_retry":
-                assert label in (True, False, "reask")
+                assert label in (True, False, "unclear")
             case "age" | "age_retry":
                 assert isinstance(label, int)
             case "answer":
@@ -65,8 +65,12 @@ def test_answer_comes_after_the_call_so_far():
     assert [name for name, _ in calls(r)] == ["record_consent", "record_age", "record_answer"]
     assert "Ozali kotyela mangwele" in r["messages"][-2]["content"]
     assert r["messages"][-1] == {"role": "user", "content": c["say"]}
-    (tool,) = r["tools"]
-    assert tool["function"]["name"] == "record_answer"
+    assert r["tool_choice"] == "required"
+    tool, ask_again = r["tools"]
+    assert (tool["function"]["name"], ask_again["function"]["name"]) == (
+        "record_answer",
+        "ask_again",
+    )
     enum = tool["function"]["parameters"]["properties"]["follow_up"]["enum"]
     assert set(enum) == {"none", *FOLLOW_UPS["trust"]}
 
@@ -77,11 +81,11 @@ def test_first_step_has_no_history():
     assert [m["role"] for m in r["messages"]] == ["system", "developer", "assistant", "user"]
 
 
-def test_consent_retry_follows_the_spoken_re_ask():
+def test_consent_retry_follows_an_unclear_reply_and_the_re_ask():
     c = case("consent_retry")
-    m = request(INTERVIEW, HISTORY, c)["messages"]
-    assert m[-3:] == [
-        {"role": "user", "content": c["first"]},
+    r = request(INTERVIEW, HISTORY, c)
+    assert calls(r) == [("record_consent", {"answer": "unclear"})]
+    assert r["messages"][-2:] == [
         {"role": "assistant", "content": P.text.reask_consent},
         {"role": "user", "content": c["say"]},
     ]
@@ -99,27 +103,31 @@ def test_follow_up_offers_no_further_follow_up():
     assert calls(r)[-1] == ("record_answer", {"follow_up": "example"})
     trust = next(q for q in P.questions if q.id == "trust")
     assert r["messages"][-2] == {"role": "assistant", "content": trust.follow_ups["example"].text}
-    (tool,) = r["tools"]
-    assert tool["function"]["parameters"]["properties"] == {}
+    assert set(r["tools"][0]["function"]["parameters"]["properties"]) == {"repeat"}
+
+
+TRUST = {"step": "answer", "question": "trust"}
 
 
 @pytest.mark.parametrize(
-    ("case", "args", "result"),
+    ("case", "name", "args", "result"),
     [
-        ({"step": "consent"}, {"agreed": True}, True),
-        ({"step": "consent"}, {"agreed": "yes"}, False),  # flow.py takes only a real True
-        ({"step": "consent_retry"}, None, "reask"),
-        ({"step": "age"}, {"age": 30}, 30),
-        ({"step": "age_retry"}, {"age": -1}, None),
-        ({"step": "answer", "question": "trust"}, {"follow_up": "doubt"}, "doubt"),
-        ({"step": "answer", "question": "trust"}, {"follow_up": "story"}, "none"),  # not trust's
-        ({"step": "answer", "question": "trust"}, None, "repeat"),
-        ({"step": "follow_up"}, {}, "recorded"),
-        ({"step": "follow_up"}, None, "repeat"),
+        ({"step": "consent"}, "record_consent", {"answer": "yes"}, True),
+        ({"step": "consent"}, "record_consent", {"answer": "no"}, False),
+        ({"step": "consent_retry"}, "record_consent", {"answer": "maybe"}, "unclear"),  # junk
+        ({"step": "age"}, "record_age", {"age": 30}, 30),
+        ({"step": "age_retry"}, "record_age", {"age": -1}, None),
+        (TRUST, "record_answer", {"follow_up": "doubt"}, "doubt"),
+        (TRUST, "record_answer", {"follow_up": "story"}, "none"),  # not one of trust's
+        (TRUST, "record_answer", {"follow_up": "none", "repeat": True}, "repeat"),
+        ({"step": "follow_up"}, "record_answer", {}, "recorded"),
+        ({"step": "follow_up"}, "record_answer", {"repeat": True}, "repeat"),
+        (TRUST, "ask_again", {}, "ask_again"),  # the replies are all transcribed: a miss
+        (TRUST, None, {}, "no call"),
     ],
 )
-def test_outcome_reads_args_like_the_flow(case, args, result):
-    assert outcome(case, args, INTERVIEW) == result
+def test_outcome_reads_the_call_like_the_flow(case, name, args, result):
+    assert outcome(case, name, args, INTERVIEW) == result
 
 
 def test_unclear_age_is_expected_as_no_age():

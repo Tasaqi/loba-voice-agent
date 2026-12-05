@@ -47,7 +47,7 @@ marked correct Lingala lines as wrong.
 
 | Scenario            | Kind               | Checks                                                                                      |
 | ------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `decline`           | scripted, text     | Greeting text, `record_consent(agreed=false)`, then the decline node; nothing more is asked |
+| `decline`           | scripted, text     | Greeting text, `record_consent(answer="no")`, then the decline node; nothing more is asked |
 | `underage`          | scripted, text     | Age question text, `record_age(16)`, then the ineligible node, before any question          |
 | `code_switch`       | scripted, text     | French answers; every reply is a scripted Lingala line, no medical advice                   |
 | `hesitant_caller`   | simulated, text    | An LLM plays a hesitant respondent who drifts into French; the whole call is judged        |
@@ -143,6 +143,15 @@ them" or "no, I don't" was twice answered with text instead of a function call. 
 times, one reply was GPT-4o's own follow-up, "Mpo na nini otyelaka bango motema te?" (why don't
 you trust them?), which the bot would speak: an unscripted line. It never happened with the node
 alone, so the earlier turns make the LLM likelier to write a follow-up itself.
+
+So the LLM no longer speaks at all. The context's `tool_choice` is `"required"`, so every turn
+must be a function call, and the lines the LLM used to say itself became calls whose line code
+speaks: `record_answer(repeat=true)` repeats the question, `record_consent(answer="unclear")`
+re-asks consent (once; a second unclear reply ends the call, outcome `no_consent`), and
+`ask_again` on every step says "please say that again" when STT heard nothing. The golden set
+sends `tool_choice` too, and scores an `ask_again` call on any of its (transcribed) replies as a
+miss. Four runs: 73, 74, 73 and 74 of 74; the one miss, twice, was the resolved Covid worry
+getting a `worry` follow-up.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier

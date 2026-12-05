@@ -1,28 +1,25 @@
 """LLM task prompts for each interview step. Spoken wording comes from the profile.
 
-Code (flow.py) speaks every scripted line, follow-ups included: the LLM only listens and calls
-a function, so each answer costs one short LLM request. The LLM itself speaks only two fixed
-lines, word for word: the consent re-ask and "please say that again".
+Code (flow.py) speaks every line, follow-ups, re-asks and "please say that again" included: the
+LLM only listens and calls a function (it is never allowed to answer in text), so each turn costs
+one short LLM request.
 """
 
 from loba.config import Profile
 
-SAY = 'Say exactly this and nothing else: "{}"'
-
 
 def consent(p: Profile) -> str:
-    """Task for the consent step: record a clear yes or no, or say the scripted re-ask."""
+    """Task for the consent step: record yes, no, or unclear (code then asks again)."""
     return (
         f'You greeted the respondent and asked: "{p.text.greeting_consent}" {p.consent_hint} '
-        "Only a clear yes or no counts: then call record_consent without saying anything. "
-        "If they ask you to repeat, or the reply is unclear or cut off: "
-        + SAY.format(p.text.reask_consent)
+        "Only a clear yes or no counts: call record_consent with yes or no. If they ask you to "
+        "repeat, or the reply is unclear or cut off, call record_consent with unclear."
     )
 
 
 def unheard(p: Profile) -> str:
-    """Task for a caller turn STT could not transcribe: say the scripted "please repeat"."""
-    return f"The respondent said something that was not recognized. {SAY.format(p.text.unheard)}"
+    """Task for a caller turn STT could not transcribe: code says the scripted "please repeat"."""
+    return "The respondent said something that was not recognized: call ask_again."
 
 
 def age(p: Profile) -> str:
@@ -42,6 +39,6 @@ def answer(asked: str) -> str:
         asked: The question just asked, so the LLM can repeat it word for word.
     """
     return (
-        f'You just asked: "{asked}" Let them answer fully, then call record_answer without saying '
-        "anything. If they ask you to repeat the question, say it again word for word."
+        f'You just asked: "{asked}" Let them answer fully, then call record_answer. If they ask '
+        "you to repeat the question, call record_answer with repeat true."
     )

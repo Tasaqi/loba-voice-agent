@@ -3,9 +3,19 @@
 from types import SimpleNamespace
 
 import pytest
+from pipecat.flows import NO_RESPONSE
+from pipecat.frames.frames import LLMTextFrame
 
 from loba.config import DEFAULT_PROFILE, load_profile
-from loba.flow import Interview, after_age, after_answer, caller_words, cut_off, parse_age
+from loba.flow import (
+    Interview,
+    after_age,
+    after_answer,
+    after_consent,
+    caller_words,
+    cut_off,
+    parse_age,
+)
 
 PROFILE = load_profile(DEFAULT_PROFILE)
 
@@ -13,7 +23,14 @@ PROFILE = load_profile(DEFAULT_PROFILE)
 @pytest.fixture
 def call():
     context = [{"role": "user", "content": "a"}]
-    return Interview(PROFILE), SimpleNamespace(state={}, get_current_context=lambda: context)
+    spoken: list[str] = []
+
+    async def queue_frames(frames):
+        spoken.extend(f.text for f in frames if isinstance(f, LLMTextFrame))
+
+    worker = SimpleNamespace(queue_frames=queue_frames, spoken=spoken)
+    fm = SimpleNamespace(state={}, get_current_context=lambda: context, worker=worker)
+    return Interview(PROFILE), fm
 
 
 def says(node):
@@ -31,15 +48,59 @@ def end_text(node):
 
 async def test_no_consent_ends_politely(call):
     interview, fm = call
-    _, node = await interview.record_consent({"agreed": False}, fm)
+    _, node = await interview.record_consent({"answer": "no"}, fm)
     assert end_text(node) == PROFILE.text.declined
     assert fm.state["outcome"] == "declined_consent"
 
 
 async def test_consent_moves_to_age(call):
     interview, fm = call
-    _, node = await interview.record_consent({"agreed": True}, fm)
+    _, node = await interview.record_consent({"answer": "yes"}, fm)
     assert node["name"] == "age"
+
+
+async def test_unclear_consent_reasks_once_then_ends(call):
+    """Code speaks the re-ask and stays on the step; a second unclear reply ends the call."""
+    interview, fm = call
+    for _ in range(PROFILE.max_consent_retries):
+        _, node = await interview.record_consent({"answer": "unclear"}, fm)
+        assert node is NO_RESPONSE
+    assert fm.worker.spoken == [PROFILE.text.reask_consent] * PROFILE.max_consent_retries
+    _, node = await interview.record_consent({"answer": "unclear"}, fm)
+    assert end_text(node) == PROFILE.text.declined
+    assert fm.state["outcome"] == "no_consent"
+    assert fm.state["consent"] is False
+
+
+async def test_ask_again_says_the_scripted_line_and_stays(call):
+    interview, fm = call
+    assert await interview.ask_again({}, fm) == (None, NO_RESPONSE)
+    assert fm.worker.spoken == [PROFILE.text.unheard]
+
+
+def test_every_step_that_listens_offers_ask_again(call):
+    interview, _ = call
+    nodes = [interview.start(), interview._age_node("x"), interview._question_node(0)]
+    nodes.append(interview._answer_node("follow_up", "x", None))
+    assert all("ask_again" in [f.name for f in n["functions"]] for n in nodes)
+
+
+async def test_repeat_says_the_question_again_and_stores_nothing(call):
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    _, node = await interview.record_answer({"repeat": True, "follow_up": "none"}, fm)
+    assert node is NO_RESPONSE
+    assert fm.worker.spoken == [f"{PROFILE.text.thanks} {PROFILE.questions[0].text}"]
+    assert fm.state["answers"] == {}
+
+
+async def test_repeat_after_a_follow_up_says_the_follow_up(call):
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    kind = list(PROFILE.questions[0].follow_ups)[-1]
+    await interview.record_answer({"follow_up": kind}, fm)
+    await interview.record_answer({"repeat": True}, fm)
+    assert fm.worker.spoken == [PROFILE.questions[0].follow_ups[kind].text]
 
 
 @pytest.mark.parametrize("age", [16, 17])
@@ -93,7 +154,7 @@ async def test_scripted_lines_are_given_word_for_word(call):
     interview, fm = call
     t = PROFILE.text
     assert says(interview.start()) == t.greeting_consent
-    _, node = await interview.record_consent({"agreed": True}, fm)
+    _, node = await interview.record_consent({"answer": "yes"}, fm)
     assert says(node) == f"{t.thanks} {t.ask_age}"
     _, node = await interview.record_age({"age": -1}, fm)
     assert says(node) == t.reask_age
@@ -114,7 +175,7 @@ async def test_follow_up_fits_the_answer(call, kind):
     assert node["name"] == "follow_up"
     assert says(node) == PROFILE.questions[0].follow_ups[kind].text
     # At the cap the LLM is not offered a follow-up it would pick for nothing.
-    assert node["functions"][0].properties == {}
+    assert set(node["functions"][0].properties) == {"repeat"}
 
 
 @pytest.mark.parametrize("pick", ["none", "made_up", ["reason"], None])
@@ -165,6 +226,10 @@ def test_answer_is_the_callers_own_words():
 
 
 def test_rules():
+    assert after_consent("yes", 0, 1) == "age"
+    assert after_consent("no", 0, 1) == "declined"
+    assert after_consent("unclear", 0, 1) == "reask"
+    assert after_consent(True, 1, 1) == "no_consent"  # junk is unclear
     assert after_age(None, 0, 1) == "reask"
     assert after_age(None, 1, 1) == "no_age"
     assert after_answer(0, True, 0, False) == "next_question"
