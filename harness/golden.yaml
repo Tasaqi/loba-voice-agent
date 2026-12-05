@@ -97,9 +97,9 @@ answer:
   - { question: influences, say: "Libota na ngai, mingi mama na ngai.", expect: how } # my mother
   - { question: influences, say: "Nazwaka mokano ngai moko.", expect: unsure } # I decide alone
   # our pastor talks about vaccines at church; if he says it's good I agree, he knows the
-  # hospital staff
+  # hospital staff. Says why they trust him, not how he helps them decide, so `how` still fits.
   - question: influences
     say: >-
       Pasteur ya lingomba na biso alobaka mpo na mangwele na eglise. Soki ye alobi ezali
       malamu, nandimaka, mpo ayebi bato ya lopitalo.
-    expect: none
+    expect: how

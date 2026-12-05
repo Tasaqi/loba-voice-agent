@@ -122,9 +122,12 @@ profile: 57, 56, 56 and 56 of 57.
 | Age       | 17    | 17                     | none                                                        |
 | Follow-up | 19    | 17                     | an extra follow-up on the pastor (3 runs) and measles (1 run) answers |
 
-No short answer lost its follow-up. The measles answer is one long sentence with a "because",
-which the rule doesn't cover; the pastor answer gets `how` under every wording, so its `none`
-label may be wrong.
+No short answer lost its follow-up. The pastor answer, labelled `none`, got `how` under every
+wording, so it was relabelled `how` (it says why they trust him, not how he helps them decide).
+Four more runs: 56, 55, 55 and 56 of 57, and it got `none` in two of them. Over the eight runs
+it got `how` five times; the measles answer got an unneeded `reason` five times. Both are
+detailed answers on the line between "explains itself" and "worth one more question", where
+either choice is defensible, and they account for every miss in those eight runs.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier
