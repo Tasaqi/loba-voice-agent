@@ -14,7 +14,7 @@ from pipecat.flows import FlowManager, FlowsFunctionSchema, NodeConfig
 from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame
 
 from loba import prompts
-from loba.config import Profile
+from loba.config import FollowUp, Profile
 from loba.record import Outcome
 
 MIN_AGE = 18
@@ -51,7 +51,7 @@ def after_answer(
 
     Args:
         follow_ups_used: Follow-ups already asked for this question.
-        wants_follow_up: Whether the LLM flagged the answer as short or vague.
+        wants_follow_up: Whether the LLM picked a follow-up for the answer.
         max_follow_ups: The profile's follow-up cap per question.
         is_last: Whether this was the last question.
 
@@ -208,13 +208,17 @@ class Interview:
             return None, self._question_node(i)
         fm.state["answers"].setdefault(self.p.questions[i].id, []).append(said)
         is_last = i == len(self.p.questions) - 1
-        wants = args.get("wants_follow_up") is True
-        match after_answer(fm.state["follow_ups"], wants, self.p.max_follow_ups, is_last):
+        options = self.p.questions[i].follow_ups
+        choice = options.get(str(args.get("follow_up")))  # "none" or junk: no follow-up
+        match after_answer(
+            fm.state["follow_ups"], choice is not None, self.p.max_follow_ups, is_last
+        ):
             case "follow_up":
                 fm.state["follow_ups"] += 1
                 can_follow_up = fm.state["follow_ups"] < self.p.max_follow_ups
-                line = self.p.questions[i].follow_up
-                return None, self._answer_node("follow_up", line, can_follow_up)
+                return None, self._answer_node(
+                    "follow_up", choice.text, options if can_follow_up else None
+                )
             case "next_question":
                 fm.state.update(q_index=i + 1, follow_ups=0)
                 return None, self._question_node(i + 1)
@@ -245,14 +249,21 @@ class Interview:
 
     def _question_node(self, index: int) -> NodeConfig:
         line = self._question_line(index)
-        return self._answer_node(self.p.questions[index].id, line, self.p.max_follow_ups > 0)
+        q = self.p.questions[index]
+        return self._answer_node(q.id, line, q.follow_ups if self.p.max_follow_ups > 0 else None)
 
-    def _answer_node(self, name: str, line: str, can_follow_up: bool) -> NodeConfig:
-        # At the cap the field is gone, so the LLM isn't asked a question code would ignore.
+    def _answer_node(self, name: str, line: str, options: dict[str, FollowUp] | None) -> NodeConfig:
+        # The LLM picks a scripted follow-up by the kind of answer; code speaks it. At the cap
+        # (options empty) the field is gone, so the LLM isn't asked a question code would ignore.
+        kinds = "; ".join(f"{k}: {o.when}" for k, o in (options or {}).items())
         follow_up = {
-            "wants_follow_up": {
-                "type": "boolean",
-                "description": "True if the answer was short or vague.",
+            "follow_up": {
+                "type": "string",
+                "enum": ["none", *(options or {})],
+                "description": (
+                    "The follow-up that fits the answer, or none if the answer already explains "
+                    f"itself in some detail. {kinds}"
+                ),
             }
         }
         return {
@@ -264,8 +275,8 @@ class Interview:
                 FlowsFunctionSchema(
                     name="record_answer",
                     description="Call when the respondent has finished answering.",
-                    properties=follow_up if can_follow_up else {},
-                    required=list(follow_up) if can_follow_up else [],
+                    properties=follow_up if options else {},
+                    required=list(follow_up) if options else [],
                     handler=self.record_answer,
                 )
             ],

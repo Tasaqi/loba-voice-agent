@@ -222,7 +222,8 @@ async def run_bot(runner_args: RunnerArguments, http: aiohttp.ClientSession):
     tts = CachedLinesTTS(
         scripted=[
             *profile.text.model_dump().values(),
-            *(line for q in profile.questions for line in (q.text, q.follow_up)),
+            *(q.text for q in profile.questions),
+            *(f.text for q in profile.questions for f in q.follow_ups.values()),
         ],
         cache_dir="tts_cache",
         api_key=env["ELEVENLABS_API_KEY"],

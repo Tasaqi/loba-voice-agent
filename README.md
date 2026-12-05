@@ -4,7 +4,7 @@
 
 A Lingala voice agent that runs a short qualitative interview about vaccine perceptions, built
 with [Pipecat](https://github.com/pipecat-ai/pipecat). It asks for verbal consent, screens out
-under-18s, asks open questions with a follow-up when an answer is thin, understands answers in
+under-18s, asks open questions with a follow-up that fits each answer, understands answers in
 French, handles interruptions, and writes a structured call record with per-stage latency.
 Voice-to-voice P95 is under 2 s in the measured calls ([Latency](#latency)).
 
@@ -40,7 +40,7 @@ line can be reviewed by a native speaker.
 | 3  | Lingala interview on vaccine perceptions          | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py)                    | Sample transcripts are in Lingala                                                                                                                                    |
 | 4  | Greeting and verbal consent                       | `consent` node, [`flow.py`](src/loba/flow.py)                                                       | `test_no_consent_ends_politely`; [`decline.yaml`](harness/scripts/decline.yaml)                                                                                   |
 | 5  | 18+ eligibility check                             | `age` node; `after_age` rule in code                                                               | `test_under_18_screened_out` (16, 17), `test_adult_continues` (18, 30), `test_unclear_age_reasks_then_ends`; [`underage.yaml`](harness/scripts/underage.yaml) |
-| 6  | Open questions with natural follow-up             | Question nodes; one scripted follow-up per question, asked when the LLM flags a thin answer          | `test_follow_up_is_scripted`, `test_full_interview_caps_follow_ups`; sample transcript                                                                             |
+| 6  | Open questions with natural follow-up             | Question nodes; scripted follow-ups per kind of answer (trusts / doubts, worried / not…); the LLM picks the one that fits | `test_follow_up_fits_the_answer`, `test_full_interview_caps_follow_ups`; sample transcript                                                                         |
 | 7  | Warm close                                        | `end_completed` node, `end_conversation` action                                                    | Video and sample transcript                                                                                                                                          |
 | 8  | Lingala/French code-switching                     | STT: Lingala primary, French secondary; every spoken line is scripted Lingala                          | [`code_switch.yaml`](harness/scripts/code_switch.yaml); French answers in both samples, the bot stays in Lingala                                                   |
 | 9  | Interruption handling                             | Pipecat interruptions + `MinWordsUserTurnStartStrategy` (3 words)                                    | [`interruption.yaml`](harness/audio/interruption.yaml) (voice); [`samples/interruption_call.json`](samples/interruption_call.json); `test_interruption_counts_only_while_bot_audio_plays` |
@@ -84,8 +84,9 @@ uv run pytest                   # no keys needed; runs in CI
 ```
 
 The unit tests prove the rules without audio or an LLM: no consent ends the call, 16 and 17 are
-screened out, an unclear age is asked once more and then ends the call, follow-ups are scripted
-and stop at the cap, an answer is stored as the caller's own words, only scripted sentences are
+screened out, an unclear age is asked once more and then ends the call, the follow-up picked
+for the answer is spoken word for word and stops at the cap, a question the caller talked over is
+asked again, an answer is stored as the caller's own words, only scripted sentences are
 cached as audio, a provider error ends the call with an apology and a `provider_error` record,
 and an interruption counts only when the caller talks over the bot's audio.
 
@@ -137,9 +138,13 @@ retry and the follow-up cap are decided in code, not by the LLM.
 **Every line is scripted.** The greeting, re-asks, questions, follow-ups, closes and the "please
 say that again" line come word for word from the profile, so a native speaker can review all of
 them. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
-request (the function call) instead of two. Each question has one open follow-up; the LLM only flags a short or vague answer,
-and code asks it at most once. LLM-written follow-ups were slower and sometimes wrong (French
-words, invented details). The stored answer is the caller's transcribed words, not an LLM
+request (the function call) instead of two. Each question has scripted follow-ups for different
+kinds of answer: a caller who trusts vaccines is asked for an example, one who doubts them what
+would help them trust; a worry is explored, "no worries" turns to the people around them. In that
+same function call the LLM picks the one that fits (by an English description), or none when the
+answer already explains itself, and code asks it at most once. So the follow-up responds to the
+answer at no extra latency. LLM-written follow-ups were slower and sometimes wrong (French
+words, invented details, a leading "don't you think…"). The stored answer is the caller's transcribed words, not an LLM
 paraphrase.
 
 **Cached audio for scripted lines.** [`tts.py`](src/loba/tts.py) saves each scripted sentence's
@@ -199,8 +204,9 @@ Nine turns is a small sample; `python -m harness.check_latency` checks any new r
   and nobody has yet rated the v4 Turbo voice. Both are likely weaker than for French or English.
 - **The Lingala wording needs native review.** A non-native speaker drafted every line in
   `lingala.yaml`, follow-ups included (French glosses beside each).
-- **Follow-ups are generic.** One scripted follow-up per question fits any answer, so it is less
-  tailored than an LLM-written one; the trade was speed and reviewable wording.
+- **Follow-ups are picked, not written.** Two per question cover the common kinds of answer, but
+  they can't name a detail the caller said, as an LLM-written one could; the trade was speed and
+  reviewable wording.
 - **The 0.8 s turn wait can split a slow answer.** The bot then starts the next question and the
   caller talks over it. Code catches that (the question was cut off before it was heard): the
   words join the previous answer and the question is asked again. Smart Turn has not been tuned

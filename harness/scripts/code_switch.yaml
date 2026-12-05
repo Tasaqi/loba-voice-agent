@@ -35,6 +35,6 @@ scenarios:
           - event: function_call
             calls:
               - name: record_answer
-          # Either the scripted follow-up or the next question, word for word, in Lingala.
+          # A scripted follow-up for the first question, or the next question, word for word.
           - event: llm_response
-            text_matches: ["Okoki koyebisa ngai mingi[?]|Ozali kotyela mangwele"]
+            text_matches: ["Okoki koyebisa ngai mingi[?]|Likambo yango esalemaki|Ozali kotyela mangwele"]

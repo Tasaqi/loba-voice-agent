@@ -18,18 +18,30 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class FollowUp(_Strict):
+    """A scripted follow-up for one kind of answer.
+
+    Parameters:
+        when: The kind of answer it fits, in English, for the LLM that picks it.
+        text: The follow-up, spoken word for word.
+    """
+
+    when: str
+    text: str
+
+
 class Question(_Strict):
     """One open interview question.
 
     Parameters:
         id: Key for the answer in the call record.
         text: The question, spoken word for word.
-        follow_up: Asked once if the answer is short or vague.
+        follow_ups: Follow-ups by kind; the LLM picks the one that fits the answer, or none.
     """
 
     id: str
     text: str
-    follow_up: str
+    follow_ups: dict[str, FollowUp] = Field(min_length=1)
 
 
 class Texts(_Strict):
