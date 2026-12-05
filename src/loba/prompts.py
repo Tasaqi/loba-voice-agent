@@ -18,10 +18,7 @@ def consent(p: Profile) -> str:
 
 
 def unheard(p: Profile) -> str:
-    return (
-        "The respondent said something that was not recognized. Briefly ask them, in "
-        f"{p.language}, to say it again, and repeat your last question."
-    )
+    return f"The respondent said something that was not recognized. {SAY.format(p.text.unheard)}"
 
 
 def age(p: Profile) -> str:

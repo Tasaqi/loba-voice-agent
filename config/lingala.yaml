@@ -52,6 +52,8 @@ text:
   ask_age: Ozali na mibu boni?
   # Nous avons besoin de connaître votre âge pour continuer. Quel âge avez-vous ?
   reask_age: Tosengeli koyeba mibu na yo mpo na kokoba. Ozali na mibu boni?
+  # Pardon, je n'ai pas bien entendu. Pouvez-vous le redire ?
+  unheard: Bolimbisi, nayoki malamu te. Okoki koloba yango lisusu?
   # D'accord, merci pour votre temps. Au revoir !
   declined: Ezali malamu, matondi mingi mpo na ntango na yo. Tikala malamu!
   # Merci beaucoup. Cette enquête est seulement pour les personnes de 18 ans ou plus. Au revoir !

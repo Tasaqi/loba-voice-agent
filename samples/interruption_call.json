@@ -11,67 +11,56 @@
     {
       "role": "bot",
       "text": "Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya",
-      "language": null,
       "t": 7.21
     },
     {
       "role": "user",
       "text": "Je n'ai pas compris. Pouvez-vous répéter, s'il vous plaît ?",
-      "language": "fr",
       "t": 9.53
     },
     {
       "role": "bot",
       "text": "Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.",
-      "language": null,
       "t": 17.07
     },
     {
       "role": "user",
       "text": "I, Nalingi.",
-      "language": "fr",
       "t": 22.5
     },
     {
       "role": "bot",
       "text": "Matondi. Ozali na mibu boni?",
-      "language": null,
       "t": 25.62
     },
     {
       "role": "user",
       "text": "J'ai 41 ans.",
-      "language": "fr",
       "t": 28.66
     },
     {
       "role": "bot",
       "text": "Matondi. Ntango okanisi mangwele, likanisi nini",
-      "language": null,
       "t": 33.49
     },
     {
       "role": "user",
       "text": "Pardon, je n'ai pas bien entendu la question.",
-      "language": "fr",
       "t": 34.47
     },
     {
       "role": "bot",
       "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?",
-      "language": null,
       "t": 40.7
     },
     {
       "role": "user",
       "text": "Manguela et Batelaka, bana nabiso na bokono.",
-      "language": "fr",
       "t": 45.87
     },
     {
       "role": "bot",
       "text": "Okoki",
-      "language": null,
       "t": 46.97
     }
   ],

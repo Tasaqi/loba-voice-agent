@@ -21,14 +21,15 @@ flowchart LR
     LLM <-.->|function calls| F[flow.py rules<br/>consent, 18+,<br/>follow-up cap]
     F -->|scripted line| TTS[ElevenLabs v4 Turbo<br/>+ cached lines]
     TTS --> T
-    O[Observers:<br/>latency, language,<br/>turns, interruptions] -.-> R[(call_records/<br/>id.json)]
+    O[Observers:<br/>latency, turns,<br/>interruptions] -.-> R[(call_records/<br/>id.json)]
 ```
 
-The LLM never writes what the bot says. It listens and extracts facts through one function call
-per turn (did they agree? what age? was the answer thin?). Plain Python in
+The LLM never makes up what the bot says. It listens and extracts facts through one function
+call per turn (did they agree? what age? was the answer thin?). Plain Python in
 [`flow.py`](src/loba/flow.py) decides the next step and speaks the next line word for word from
-the language profile, so the rules hold whatever the LLM says and every line can be reviewed by
-a native speaker.
+the language profile. The LLM speaks only two fixed lines itself, also word for word: the
+consent re-ask and "please say that again". So the rules hold whatever the LLM says, and every
+line can be reviewed by a native speaker.
 
 ## Requirements checklist
 
@@ -133,9 +134,9 @@ its own prompt and functions. The LLM fills in function arguments; [`flow.py`](s
 picks the next node with plain rules that are unit-tested. Consent, the 18+ screen, the age
 retry and the follow-up cap are decided in code, not by the LLM.
 
-**Every line is scripted and spoken by code.** The greeting, re-asks, questions, follow-ups and
-closes come word for word from the profile, so a native speaker can review all of them. Each node
-speaks its line before the LLM runs, so a turn costs one short GPT-4o request (the function call)
+**Every line is scripted.** The greeting, re-asks, questions, follow-ups, closes and the "please
+say that again" line come word for word from the profile, so a native speaker can review all of
+them. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o request (the function call)
 instead of two. Each question has one open follow-up; the LLM only flags a short or vague answer,
 and code asks it at most once. LLM-written follow-ups were slower and sometimes wrong (French
 words, invented details). The stored answer is the caller's transcribed words, not an LLM
@@ -201,8 +202,9 @@ Nine turns is a small sample; `python -m harness.check_latency` checks any new r
   tailored than an LLM-written one; the trade was speed and reviewable wording.
 - **The 0.8 s turn wait can split a slow answer.** The bot then says "Matondi." mid-answer and the
   caller talks over it. Smart Turn has not been tuned or tested with native speakers.
-- **STT is weak on short Lingala replies.** It labels every user turn `fr`, so the per-turn
-  `language` is unreliable, and one simulated "Ee" came back as "Iii" yet counted as consent.
+- **STT is weak on short Lingala replies.** One simulated "Ee" came back as "Iii" yet counted
+  as consent. Its language detection labelled every turn `fr`, so the record no longer stores a
+  per-turn language.
 - **No full call on the current design yet.** The ElevenLabs quota ran out mid-run; the latency
   figures come from 9 turns of two shorter calls.
 - **Any provider error ends the call.** There is no failover yet.

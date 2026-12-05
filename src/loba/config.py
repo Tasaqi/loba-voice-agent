@@ -30,6 +30,7 @@ class Texts(_Strict):
     thanks: str
     ask_age: str
     reask_age: str
+    unheard: str
     declined: str
     ineligible: str
     no_age: str

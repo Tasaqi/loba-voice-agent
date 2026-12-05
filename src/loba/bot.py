@@ -20,7 +20,6 @@ from pipecat.frames.frames import (
     EndFrame,
     ErrorFrame,
     InterruptionFrame,
-    TranscriptionFrame,
     TTSSpeakFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
@@ -97,18 +96,6 @@ def end_calls_on_shutdown() -> None:
         signal.signal(sig, handler)
 
 
-class LanguageObserver(BaseObserver):
-    """Remembers the language STT detected in the latest transcription."""
-
-    def __init__(self):
-        super().__init__(observe_every_push=False)
-        self.last: str | None = None
-
-    async def on_push_frame(self, data: FramePushed):
-        if isinstance(data.frame, TranscriptionFrame) and data.frame.language:
-            self.last = str(data.frame.language)
-
-
 class InterruptionObserver(BaseObserver):
     """Logs when the caller cuts the bot off while its audio is playing.
 
@@ -174,14 +161,13 @@ async def bot(runner_args: RunnerArguments):
         },
     )
 
-    # Lingala first, French as a secondary language; STT reports which one each turn used.
+    # Lingala first, French as a secondary language, so a code-switched turn stays on one engine.
     stt = ElevenLabsRealtimeSTTService(
         api_key=env["ELEVENLABS_API_KEY"],
         # How long a finished turn waits for the final transcript. Pipecat's default (0.41 s)
         # is shorter than the 0.4-0.6 s measured on Lingala calls, so turns closed early and
         # the late transcript opened a second turn. A turn still ends as soon as it arrives.
         ttfs_p99_latency=1.0,
-        include_language_detection=True,
         settings=ElevenLabsRealtimeSTTService.Settings(
             language=profile.language_code,
             secondary_languages=profile.stt_secondary_languages,
@@ -246,11 +232,10 @@ async def bot(runner_args: RunnerArguments):
     )
 
     latency = UserBotLatencyObserver()
-    languages = LanguageObserver()
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
-        observers=[latency, languages, InterruptionObserver(record)],
+        observers=[latency, InterruptionObserver(record)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     flow_manager = FlowManager(worker=worker, llm=llm, context_aggregator=aggregators)
@@ -272,9 +257,7 @@ async def bot(runner_args: RunnerArguments):
         # strategy None = ended by the stop timeout, not by end-of-turn detection.
         logger.info(f"User turn ended by {strategy}, transcribed: {bool(message.content)}")
         if message.content:
-            record.transcript.append(
-                Turn(role="user", text=message.content, language=languages.last, t=record.elapsed())
-            )
+            record.transcript.append(Turn(role="user", text=message.content, t=record.elapsed()))
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):

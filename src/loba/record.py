@@ -15,7 +15,6 @@ Outcome = Literal[
 class Turn(BaseModel):
     role: Literal["user", "bot"]
     text: str
-    language: str | None = None  # detected by STT, user turns only
     t: float  # seconds since call start
 
 

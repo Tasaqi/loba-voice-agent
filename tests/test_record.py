@@ -9,7 +9,7 @@ from loba.themes import extract_themes
 
 def test_record_round_trips(tmp_path):
     record = CallRecord(profile="Lingala", outcome="completed", age=30)
-    record.transcript.append(Turn(role="user", text="Ee, nalingi", language="lin", t=3.2))
+    record.transcript.append(Turn(role="user", text="Ee, nalingi", t=3.2))
     record.answers["trust"] = ["Nazali kotyela motema"]
     path = write_record(record, tmp_path)
     assert path.name == f"{record.call_id}.json"

@@ -80,4 +80,8 @@ class CachedLinesTTS(ElevenLabsHttpTTSService):
                 "words": words,
                 "duration": self._cumulative_time - start,
             }
-            path.write_text(json.dumps(cached, ensure_ascii=False))
+            # Written aside, then swapped in: a reader never sees half a file, and a crash
+            # mid-write leaves no broken entry for later calls.
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cached, ensure_ascii=False))
+            tmp.replace(path)

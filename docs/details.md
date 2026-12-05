@@ -96,8 +96,8 @@ logged it.
 What it gets wrong, from comparing the record with what the caller sent
 (`eval_logs/*.conversation.json`):
 
-- **The per-turn `language` is wrong.** STT labelled every user turn `fr`, including the Lingala
-  ones.
+- **The per-turn language was wrong.** STT labelled every user turn `fr`, including the Lingala
+  ones, so records no longer store it (it was removed from this sample too).
 - **STT dropped words twice.** The caller agreed with "Ee, nakosepela kosala ankete yango"; STT
   returned only "Eh,", so the bot asked for consent again. For `concerns` the caller said two
   sentences (small worries about side effects, but she chooses to accept vaccines); STT returned
