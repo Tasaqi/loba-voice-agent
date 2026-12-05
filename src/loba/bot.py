@@ -213,8 +213,12 @@ async def bot(runner_args: RunnerArguments):
                     )
                 ],
             ),
-            # Speech STT could not transcribe gets one "please repeat", never silence.
-            empty_user_turn=EmptyUserTurnConfig(idle_prompt=prompts.unheard(profile)),
+            # Speech STT could not transcribe gets one scripted "please repeat", never silence,
+            # whether or not it cut the bot off (Pipecat's default for that case is LLM-worded).
+            empty_user_turn=EmptyUserTurnConfig(
+                idle_prompt=prompts.unheard(profile),
+                interrupted_prompt=prompts.unheard(profile),
+            ),
         ),
     )
     user_aggregator, assistant_aggregator = aggregators

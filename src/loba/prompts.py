@@ -1,7 +1,8 @@
 """LLM task prompts for each interview step. Spoken wording comes from the profile.
 
-Every scripted line, follow-ups included, is spoken by code (flow.py), not the LLM: the LLM
-only listens and calls a function, so each answer costs one short LLM request.
+Code (flow.py) speaks every scripted line, follow-ups included: the LLM only listens and calls
+a function, so each answer costs one short LLM request. The LLM itself speaks only two fixed
+lines, word for word: the consent re-ask and "please say that again".
 """
 
 from loba.config import Profile

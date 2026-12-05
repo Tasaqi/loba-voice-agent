@@ -136,8 +136,8 @@ retry and the follow-up cap are decided in code, not by the LLM.
 
 **Every line is scripted.** The greeting, re-asks, questions, follow-ups, closes and the "please
 say that again" line come word for word from the profile, so a native speaker can review all of
-them. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o request (the function call)
-instead of two. Each question has one open follow-up; the LLM only flags a short or vague answer,
+them. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
+request (the function call) instead of two. Each question has one open follow-up; the LLM only flags a short or vague answer,
 and code asks it at most once. LLM-written follow-ups were slower and sometimes wrong (French
 words, invented details). The stored answer is the caller's transcribed words, not an LLM
 paraphrase.
