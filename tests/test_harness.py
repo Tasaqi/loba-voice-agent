@@ -28,3 +28,9 @@ def test_latency_check_fails_a_slow_p95(tmp_path, totals, passes):
     path = tmp_path / "call.json"
     path.write_text(record.model_dump_json())
     assert (check_latency([str(path)]) == 0) is passes
+
+
+def test_latency_check_without_records_says_so(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert check_latency([]) == 1
+    assert "No call records" in capsys.readouterr().out

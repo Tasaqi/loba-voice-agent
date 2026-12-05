@@ -16,7 +16,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("record", nargs="?", type=Path)
     parser.add_argument("--max-p95", type=float, default=2.0, help="seconds (default 2.0)")
     args = parser.parse_args(argv)
-    path = args.record or max(Path("call_records").glob("*.json"), key=lambda p: p.stat().st_mtime)
+    newest = max(Path("call_records").glob("*.json"), key=lambda p: p.stat().st_mtime, default=None)
+    path = args.record or newest
+    if path is None:
+        print("No call records in call_records/: make a call first, or pass a record path.")
+        return 1
     record = CallRecord.model_validate_json(path.read_text())
     summary = record.latency_summary
     if not summary:
