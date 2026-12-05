@@ -86,6 +86,8 @@ class Profile(_Strict):
         max_turn_wait_secs: Silence before Smart Turn ends the caller's turn.
         max_age_retries: How many times the age question is asked again.
         max_follow_ups: Follow-ups per question.
+        consent_hint: English note on the yes and no words, for reading the consent reply.
+        age_hint: English note on the number words, for reading the age.
         role: System instruction for the LLM.
         text: Fixed lines the bot speaks.
         questions: The open interview questions, in order.
@@ -99,6 +101,8 @@ class Profile(_Strict):
     max_turn_wait_secs: float = Field(gt=0)
     max_age_retries: int = Field(ge=0)
     max_follow_ups: int = Field(ge=0)
+    consent_hint: str
+    age_hint: str
     role: str
     text: Texts
     questions: list[Question] = Field(min_length=1)

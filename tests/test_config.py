@@ -37,3 +37,10 @@ def test_lines_the_llm_speaks_are_scripted():
     p = load_profile(DEFAULT_PROFILE)
     assert p.text.reask_consent in prompts.consent(p)
     assert p.text.unheard in prompts.unheard(p)
+
+
+def test_reading_hints_reach_the_prompts():
+    """Lingala yes/no and number words come from the profile, not from code."""
+    p = load_profile(DEFAULT_PROFILE)
+    assert p.consent_hint in prompts.consent(p)
+    assert p.age_hint in prompts.age(p)

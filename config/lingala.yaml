@@ -28,6 +28,18 @@ max_age_retries: 1
 # Follow-up questions allowed per interview question.
 max_follow_ups: 1
 
+# English notes that help the LLM read Lingala replies (GPT-4o is weak at Lingala inference).
+# A lone sound counts as unclear: "Iii" once came back from STT and was taken as consent.
+consent_hint: >-
+  Yes in Lingala: "ee", "iyo", "nandimi", "nalingi"; STT may write "ee" as "eh" or "é".
+  No: "te", "nandimi te", "nalingi te". French "oui" or "non" also counts. A lone sound that
+  is none of these, such as "i" or "mm", is unclear.
+age_hint: >-
+  Lingala numbers: moko 1, mibale 2, misato 3, minei 4, mitano 5, motoba 6, nsambo 7,
+  mwambe 8, libwa 9, zomi 10; tens are "tuku" plus a unit (tuku mibale 20, tuku misato 30)
+  and "na" adds: "zomi na mwambe" is 18, "tuku mibale na mibale" is 22. "Mibu" or "mbula"
+  means years. The age may also be said in French.
+
 role: >-
   You are Lola, a warm and respectful interviewer running a short research interview
   about how people feel about vaccines. Your replies are spoken aloud: keep them short,

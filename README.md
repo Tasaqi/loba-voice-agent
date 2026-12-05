@@ -235,9 +235,10 @@ Nine turns is a small sample; `python -m harness.check_latency` checks any new r
   caller talks over it. Code catches that (the question was cut off before it was heard): the
   words join the previous answer and the question is asked again. Smart Turn has not been tuned
   or tested with native speakers.
-- **STT is weak on short Lingala replies.** One simulated "Ee" came back as "Iii" yet counted
-  as consent. Its language detection labelled every turn `fr`, so the record no longer stores a
-  per-turn language.
+- **STT is weak on short Lingala replies.** One simulated "Ee" came back as "Iii" and counted
+  as consent. The profile now lists the yes and no words and treats a lone sound as unclear, so
+  consent is asked again (not yet tested live). Its language detection labelled every turn `fr`,
+  so the record no longer stores a per-turn language.
 - **No full call on the current design yet.** The ElevenLabs quota ran out mid-run; the latency
   figures come from 9 turns of two shorter calls.
 - **Any provider error ends the call.** There is no failover yet.

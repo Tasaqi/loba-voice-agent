@@ -13,9 +13,10 @@ SAY = 'Say exactly this and nothing else: "{}"'
 def consent(p: Profile) -> str:
     """Task for the consent step: record a clear yes or no, or say the scripted re-ask."""
     return (
-        f'You greeted the respondent and asked: "{p.text.greeting_consent}" Only a clear yes or '
-        "no counts: then call record_consent without saying anything. If they ask you to repeat, "
-        f"or the reply is unclear or cut off, {SAY.format(p.text.reask_consent)}"
+        f'You greeted the respondent and asked: "{p.text.greeting_consent}" {p.consent_hint} '
+        "Only a clear yes or no counts: then call record_consent without saying anything. "
+        "If they ask you to repeat, or the reply is unclear or cut off: "
+        + SAY.format(p.text.reask_consent)
     )
 
 
@@ -30,7 +31,7 @@ def age(p: Profile) -> str:
         "You just asked the respondent's age. When they reply, call record_age with their age in "
         "years, without saying anything. If they give no clear number, including when they are "
         "unsure or ask you to repeat, call record_age with -1: never ask again on your own. Do "
-        "not comment on whether they qualify."
+        f"not comment on whether they qualify. {p.age_hint}"
     )
 
 
