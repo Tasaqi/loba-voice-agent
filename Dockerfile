@@ -17,7 +17,7 @@ COPY src ./src
 COPY config ./config
 RUN uv sync --frozen --no-dev
 
-RUN useradd --create-home app && mkdir -p call_records && chown app call_records
+RUN useradd --create-home app && mkdir -p call_records tts_cache && chown app call_records tts_cache
 USER app
 
 EXPOSE 7860

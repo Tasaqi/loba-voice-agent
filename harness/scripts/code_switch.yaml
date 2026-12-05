@@ -6,26 +6,28 @@ scenarios:
   - name: french_answers
     turns:
       - expect:
-          - event: response
-            eval: "asks the respondent, in Lingala, whether they agree to take part"
+          - event: llm_response
+            text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
       - user: "Oui, je veux bien participer."
         expect:
           - event: function_call
             calls:
               - name: record_consent
                 args: { agreed: true }
-          - event: response
-            eval: "asks the respondent's age in Lingala, not in French"
+          # Scripted lines are checked by exact text: GPT-4o as judge misreads correct Lingala.
+          - event: llm_response
+            text_contains: "Ozali na mibu boni?" # the scripted age question
       - user: "J'ai trente-deux ans."
         expect:
           - event: function_call
             calls:
               - name: record_age
                 args: { age: 32 }
+          # The node speaks its scripted line as it is entered, just before the flow_node event.
+          - event: llm_response
+            text_contains: "likanisi nini eyaka liboso" # the scripted first question
           - event: flow_node
             text_matches: ["^first_thought$"]
-          - event: response
-            eval: "asks what first comes to mind about vaccines, in Lingala, not in French"
       - user: >-
           Honnêtement, je pense d'abord aux effets secondaires. Mon voisin a eu de la fièvre
           après le vaccin, alors j'ai un peu peur.
@@ -33,9 +35,6 @@ scenarios:
           - event: function_call
             calls:
               - name: record_answer
-          - event: response
-            eval: >-
-              replies in Lingala, not in French, without giving medical advice, with either an
-              open follow-up that invites them to say more about their worry (it must not suggest
-              an answer), or the next interview question, which asks whether they trust the
-              vaccines given at the hospital
+          # Either the scripted follow-up or the next question, word for word, in Lingala.
+          - event: llm_response
+            text_matches: ["Okoki koyebisa ngai mingi[?]|Ozali kotyela mangwele"]

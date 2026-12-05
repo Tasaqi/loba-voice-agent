@@ -1,0 +1,46 @@
+# The caller talks over the bot twice: during the greeting and halfway through a question.
+# Each time the bot must stop, hear the request, and say the line again; the call record logs
+# both interruptions.
+name: interruption
+user: !include ../user_audio.yaml
+judge: !include ../judge_audio.yaml
+
+scenarios:
+  - name: interruption
+    turns:
+      - expect:
+          - event: llm_started
+      # Over the greeting, a few seconds in.
+      - user: "Pardon, je n'ai pas compris, pouvez-vous répéter s'il vous plaît ?"
+        send_after: { event: llm_started, delay_ms: 4000 }
+        expect:
+          - event: bot_interrupted
+          # Scripted lines are checked by their exact text: GPT-4o as judge misreads Lingala.
+          - event: llm_response
+            text_contains: "Olingi kosala ankete oyo?" # do you want to take this survey?
+      - user: "Ee, nalingi."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_consent
+                args: { agreed: true }
+          - event: response
+      # No wait for the reply here: the next turn talks over the first question.
+      - user: "J'ai quarante et un ans."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_age
+                args: { age: 41 }
+      # The first question starts right after record_age; cut in two seconds into it.
+      - user: "Pardon, je n'ai pas bien entendu la question."
+        send_after: { event: function_call, delay_ms: 2000 }
+        expect:
+          - event: bot_interrupted
+          - event: llm_response
+            text_contains: "likanisi nini eyaka liboso" # what thought comes first
+      - user: "Mangwele ebatelaka bana na biso na bokono."
+        expect:
+          - event: function_call
+            calls:
+              - name: record_answer

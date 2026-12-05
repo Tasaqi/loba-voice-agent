@@ -2,7 +2,7 @@
 
 import statistics
 
-from pipecat.observers.user_bot_latency_observer import LatencyBreakdown, MeasuredFrom
+from pipecat.observers.user_bot_latency_observer import LatencyBreakdown
 
 from loba.record import Percentiles, TurnLatency
 
@@ -25,14 +25,21 @@ STAGE_OF_KEY = {
 STAGES = ("endpointing", "stt", "llm", "tts", "other", "total")
 
 
-def turn_latency(breakdown: LatencyBreakdown) -> TurnLatency | None:
-    """Stage split of one user turn; None for the greeting, which has no user turn."""
-    if breakdown.measured_from == MeasuredFrom.CLIENT_CONNECTED:
+def turn_latency(breakdown: LatencyBreakdown, measured_secs: float | None) -> TurnLatency | None:
+    """Stage split of one user turn; None for the greeting, which has no user turn.
+
+    The total is `measured_secs` (on_latency_measured: user silent to bot audio), not the
+    breakdown's sum. When a late transcript opens the user turn, its interruption resets the
+    breakdown mid-turn: the turn is then labelled as measured from client connect and loses its
+    first stages. The measured total survives that; what the breakdown misses goes to "other".
+    """
+    if measured_secs is None:  # only the greeting has no user silence to measure from
         return None
     stages = dict.fromkeys(STAGES, 0.0)
     for c in breakdown.contributions:
         stages[STAGE_OF_KEY.get(c.key, "other")] += c.duration_secs
-    stages["total"] = breakdown.total_secs
+    stages["other"] += max(0.0, measured_secs - sum(stages.values()))
+    stages["total"] = measured_secs
     return TurnLatency(**{k: round(v, 3) for k, v in stages.items()})
 
 

@@ -4,8 +4,9 @@
 
 A Lingala voice agent that runs a short qualitative interview about vaccine perceptions, built
 with [Pipecat](https://github.com/pipecat-ai/pipecat). It asks for verbal consent, screens out
-under-18s, asks open questions with natural follow-ups, understands answers in French, handles
-interruptions, and writes a structured call record with per-stage latency.
+under-18s, asks open questions with a follow-up when an answer is thin, understands answers in
+French, handles interruptions, and writes a structured call record with per-stage latency.
+Voice-to-voice P95 is under 2 s in the measured calls ([Latency](#latency)).
 
 **Walkthrough video:** _link added after recording, see [VIDEO.md](VIDEO.md)_
 
@@ -16,16 +17,18 @@ flowchart LR
     B([Browser<br/>/client]) <-->|WebRTC audio| T[SmallWebRTC<br/>transport]
     T --> STT[ElevenLabs Scribe<br/>Lingala + French]
     STT --> U[User aggregator<br/>VAD, Smart Turn,<br/>3-word interrupt]
-    U --> LLM[GPT-4o<br/>+ Pipecat Flows]
-    LLM --> TTS[ElevenLabs v4 Turbo<br/>Lingala voice]
-    TTS --> T
+    U --> LLM[GPT-4o<br/>function calls only]
     LLM <-.->|function calls| F[flow.py rules<br/>consent, 18+,<br/>follow-up cap]
-    O[Observers:<br/>latency, language,<br/>turns, errors] -.-> R[(call_records/<br/>id.json)]
+    F -->|scripted line| TTS[ElevenLabs v4 Turbo<br/>+ cached lines]
+    TTS --> T
+    O[Observers:<br/>latency, language,<br/>turns, interruptions] -.-> R[(call_records/<br/>id.json)]
 ```
 
-The LLM only extracts facts through function calls (did they agree? what age? what did they
-answer?). Plain Python in [`flow.py`](src/loba/flow.py) decides every transition, so the rules
-hold whatever the LLM says.
+The LLM never writes what the bot says. It listens and extracts facts through one function call
+per turn (did they agree? what age? was the answer thin?). Plain Python in
+[`flow.py`](src/loba/flow.py) decides the next step and speaks the next line word for word from
+the language profile, so the rules hold whatever the LLM says and every line can be reviewed by
+a native speaker.
 
 ## Requirements checklist
 
@@ -33,20 +36,20 @@ hold whatever the LLM says.
 | -- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1  | Dockerized Python agent with Pipecat              | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`bot.py`](src/loba/bot.py) | `docker compose up --build`, talk at http://localhost:7860/client                                                                                                  |
 | 2  | Local browser WebRTC (no SIP, cloud or custom UI) | SmallWebRTC + the runner's built-in client                                                             | The video opens the built-in client                                                                                                                                  |
-| 3  | Lingala interview on vaccine perceptions          | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py)                    | Sample transcript is in Lingala                                                                                                                                      |
+| 3  | Lingala interview on vaccine perceptions          | [`config/lingala.yaml`](config/lingala.yaml), [`prompts.py`](src/loba/prompts.py)                    | Sample transcripts are in Lingala                                                                                                                                    |
 | 4  | Greeting and verbal consent                       | `consent` node, [`flow.py`](src/loba/flow.py)                                                       | `test_no_consent_ends_politely`; [`decline.yaml`](harness/scripts/decline.yaml)                                                                                   |
 | 5  | 18+ eligibility check                             | `age` node; `after_age` rule in code                                                               | `test_under_18_screened_out` (16, 17), `test_adult_continues` (18, 30), `test_unclear_age_reasks_then_ends`; [`underage.yaml`](harness/scripts/underage.yaml) |
-| 6  | Open questions with natural follow-up             | question nodes; `max_follow_ups` in config                                                           | `test_full_interview_caps_follow_ups`; sample transcript                                                                                                           |
+| 6  | Open questions with natural follow-up             | Question nodes; one scripted follow-up per question, asked when the LLM flags a thin answer          | `test_follow_up_is_scripted`, `test_full_interview_caps_follow_ups`; sample transcript                                                                             |
 | 7  | Warm close                                        | `end_completed` node, `end_conversation` action                                                    | Video and sample transcript                                                                                                                                          |
-| 8  | Lingala/French code-switching                     | STT: Lingala primary, French secondary, language detection; prompt rule "always reply in Lingala"      | [`code_switch.yaml`](harness/scripts/code_switch.yaml); the sample's `trust` answer is in French, the bot's reply in Lingala |
-| 9  | Interruption handling                             | Pipecat interruptions + `MinWordsUserTurnStartStrategy` (3 words)                                    | Video; `test_interruption_counts_only_while_bot_audio_plays`; `interruptions` in the call record                                                                                                                          |
-| 10 | Call record: transcript                           | [`record.py`](src/loba/record.py), aggregator turn events in `bot.py`                               | [`samples/sample_call.json`](samples/sample_call.json) |
-| 11 | Extracted answers and themes                      | `flow_manager.state["answers"]`; [`themes.py`](src/loba/themes.py) after the call                   | `answers` and `themes` in the sample                                                                                                                             |
-| 12 | Basic latency measurements                        | `UserBotLatencyObserver` + [`metrics.py`](src/loba/metrics.py)                                      | Per-turn latency and P50/P95 in the sample and [below](#latency)                                                                                                      |
+| 8  | Lingala/French code-switching                     | STT: Lingala primary, French secondary; every spoken line is scripted Lingala                          | [`code_switch.yaml`](harness/scripts/code_switch.yaml); French answers in both samples, the bot stays in Lingala                                                   |
+| 9  | Interruption handling                             | Pipecat interruptions + `MinWordsUserTurnStartStrategy` (3 words)                                    | [`interruption.yaml`](harness/audio/interruption.yaml) (voice); [`samples/interruption_call.json`](samples/interruption_call.json); `test_interruption_counts_only_while_bot_audio_plays` |
+| 10 | Call record: transcript                           | [`record.py`](src/loba/record.py), aggregator turn events in `bot.py`                               | [`samples/`](samples/)                                                                                                                                              |
+| 11 | Extracted answers and themes                      | `flow_manager.state["answers"]`; [`themes.py`](src/loba/themes.py) after the call                   | `answers` and `themes` in the samples                                                                                                                              |
+| 12 | Basic latency measurements                        | `UserBotLatencyObserver` + [`metrics.py`](src/loba/metrics.py)                                      | Per-turn latency and P50/P95 in each record; `python -m harness.check_latency`; [below](#latency)                                                                  |
 | 13 | GitHub repo with run instructions                 | This README                                                                                            | [Quick start](#quick-start)                                                                                                                                           |
 | 14 | Brief explanation of design choices               | This README                                                                                            | [Design choices](#design-choices)                                                                                                                                     |
-| 15 | One sample call output                            | [`samples/sample_call.json`](samples/sample_call.json)                                                | A full voice call with a simulated caller, not hand-written; see [Sample call](#sample-call) |
-| 16 | Lightweight tests or verification harness         | [`tests/`](tests/), [`harness/scripts/`](harness/scripts/)                                           | `uv run pytest`; [evals](#tests-and-evals)                                                                                                                          |
+| 15 | One sample call output                            | [`samples/`](samples/)                                                                                | Real voice calls with a simulated caller, not hand-written; see [Sample calls](#sample-calls)                                                                      |
+| 16 | Lightweight tests or verification harness         | [`tests/`](tests/), [`harness/`](harness/)                                                           | `uv run pytest`; [evals](#tests-and-evals)                                                                                                                          |
 | 17 | 3–5 minute walkthrough video                     | [`VIDEO.md`](VIDEO.md)                                                                                | Full interview, an interruption and a code-switch                                                                                                                    |
 
 ## Quick start
@@ -67,6 +70,8 @@ Stopping the container ends live calls first, so their records are still written
 - Use `localhost`, not the `http://0.0.0.0:7860` the server prints: browsers allow the microphone
   only on localhost or HTTPS.
 - The first call after a start can take up to about 30 s to connect; later ones about a second.
+- The first call also synthesizes each scripted line once; later calls replay it from
+  `tts_cache/` (mounted as a volume, so it survives rebuilds).
 - No audio? Set `PIPECAT_ICE_SERVERS=stun:stun.l.google.com:19302` in `.env` and restart. On
   macOS, allow incoming connections for Python when the firewall asks.
 - Without Docker: `uv sync`, then `uv run python -m loba.bot`.
@@ -78,28 +83,43 @@ uv run pytest                   # no keys needed; runs in CI
 ```
 
 The unit tests prove the rules without audio or an LLM: no consent ends the call, 16 and 17 are
-screened out, an unclear age is asked once more and then ends the call, follow-ups stop at the
-cap, a provider error ends the call with an apology and a `provider_error` record, and an
-interruption counts only when the caller talks over the bot's audio.
+screened out, an unclear age is asked once more and then ends the call, follow-ups are scripted
+and stop at the cap, an answer is stored as the caller's own words, only scripted sentences are
+cached as audio, a provider error ends the call with an apology and a `provider_error` record,
+and an interruption counts only when the caller talks over the bot's audio.
 
-The evals run Pipecat's eval tool against the live bot (keys needed; GPT-4o is the judge):
-`decline`, `underage`, `code_switch`, and a simulated `hesitant_caller` who drifts into French.
-All 4 passed in each of two full runs. They send text turns, so they test the interview logic,
-not speech. [Scenarios and results](docs/details.md#evals).
+The evals run Pipecat's eval tool against the live bot (keys needed). Two kinds:
+
+| Folder                                  | Caller                                                           | Covers                                                    |
+| --------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| [`harness/scripts/`](harness/scripts/) | Text turns                                                       | `decline`, `underage`, `code_switch`, `hesitant_caller`  |
+| [`harness/audio/`](harness/audio/)     | Spoken by an ElevenLabs male voice, distinct from the bot's Lola | `interruption` (scripted barge-ins), `sample_call` (full simulated call, 2 s latency gate) |
+
+Scripted Lingala lines are checked by their exact text, since GPT-4o as a judge misreads correct
+Lingala; only free-form behaviour is judged by the LLM. The text evals passed 4/4 on the current
+design; `interruption` passed with both barge-ins logged. [Scenarios and results](docs/details.md#evals).
 
 ```sh
 uv run python -m loba.bot                                                              # terminal 1
 uv run --group evals python -m pipecat.evals run harness/scripts --logs-dir eval_logs  # terminal 2
+uv run --group evals python -m pipecat.evals run harness/audio/interruption.yaml --audio --record-dir eval_logs
+uv run python -m harness.check_latency          # newest call record: P50/P95 per stage, fails if P95 >= 2 s
 ```
 
-## Sample call
+## Sample calls
 
-[`samples/sample_call.json`](samples/sample_call.json) is a full voice call with a simulated
-caller: GPT-4o plays a Kinshasa trader who mixes Lingala and French, and an ElevenLabs voice
-speaks her lines. The bot runs as on a real call, so transcript and latency are real. It shows
-consent, the age, all four questions (one answered fully in French), two follow-ups and the warm
-close. Where it goes wrong (STT dropped words twice, every turn labelled `fr`) is written up in
-[The sample call](docs/details.md#the-sample-call).
+Both are real voice calls into the bot by a simulated caller, not hand-written. The bot runs as
+on a real call (STT, LLM, TTS), so transcripts and latency are real.
+
+- [`samples/interruption_call.json`](samples/interruption_call.json), current design. The
+  caller cuts into the greeting and into the first question; each time the bot stops, hears the
+  request and asks again. Both interruptions are logged; total P95 1.88 s over 5 turns.
+  The script stops after the first answer, so the outcome is `disconnected`.
+- [`samples/sample_call.json`](samples/sample_call.json), a full interview from before the
+  latency work (two LLM requests per turn): consent, age, all four questions, two follow-ups,
+  warm close, outcome `completed`. Its P95 is 6.34 s. A full call on the current design is
+  [`harness/audio/sample_call.yaml`](harness/audio/sample_call.yaml); its record replaces this
+  sample once rerun ([what the old one shows](docs/details.md#the-sample-call)).
 
 ## Design choices
 
@@ -113,24 +133,36 @@ its own prompt and functions. The LLM fills in function arguments; [`flow.py`](s
 picks the next node with plain rules that are unit-tested. Consent, the 18+ screen, the age
 retry and the follow-up cap are decided in code, not by the LLM.
 
+**Every line is scripted and spoken by code.** The greeting, re-asks, questions, follow-ups and
+closes come word for word from the profile, so a native speaker can review all of them. Each node
+speaks its line before the LLM runs, so a turn costs one short GPT-4o request (the function call)
+instead of two. Each question has one open follow-up; the LLM only flags a short or vague answer,
+and code asks it at most once. LLM-written follow-ups were slower and sometimes wrong (French
+words, invented details). The stored answer is the caller's transcribed words, not an LLM
+paraphrase.
+
+**Cached audio for scripted lines.** [`tts.py`](src/loba/tts.py) saves each scripted sentence's
+audio and word timings in `tts_cache/` and replays it on later calls, so TTS adds ~0.02 s
+instead of ~0.7 s. Word timings are kept, so an interrupted line still records only the words
+the caller heard. LLM text is never cached.
+
 **Code-switching on one engine.** STT runs with Lingala as the primary language and French as a
 secondary one, so a French answer needs no second engine; the bot always replies in Lingala.
 
-**Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. While the bot
-speaks, interrupting it takes three words, so backchannels like "ee" or "mm" don't cut it off.
-If the caller spoke but STT returned no text, the bot asks once, in Lingala, to repeat, instead
-of waiting in silence. A finished turn waits up to 1 s for the final Lingala transcript (Pipecat's
-default of 0.41 s split turns in real calls); it ends the moment the transcript arrives.
+**Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. When Smart
+Turn judges a Lingala answer unfinished, it waits 0.8 s of silence before ending the turn (its
+default is 3 s; set in the profile). While the bot speaks, interrupting it takes three words, so
+backchannels like "ee" or "mm" don't cut it off. If the caller spoke but STT returned no text,
+the bot asks once, in Lingala, to repeat. A finished turn waits up to 1 s for the final Lingala
+transcript; it ends the moment the transcript arrives.
 
-**Scripted lines.** The greeting, the age question, both re-asks and every interview question
-come word for word from the profile, so a native speaker can review all of them. A looser
-instruction ("thank them, then ask") once let the LLM skip a question. Only follow-ups are written
-by the LLM, and they must be open and neutral.
+**GPT-4o, not a smaller model.** GPT-4.1-mini was tried for speed: no lower P95 in the call, and
+it misread Lingala (a "yes" recorded as "no", 16 read as 15).
 
-**One language profile.** Everything Lingala-specific (spoken text, questions, language codes, TTS
-model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml), validated by a strict
-Pydantic model. Adding Zulu is a new profile file plus `LOBA_PROFILE=config/zulu.yaml`; no code
-changes.
+**One language profile.** Everything Lingala-specific (spoken text, questions, follow-ups,
+language codes, TTS model, limits) lives in [`config/lingala.yaml`](config/lingala.yaml),
+validated by a strict Pydantic model. Adding Zulu is a new profile file plus
+`LOBA_PROFILE=config/zulu.yaml`; no code changes.
 
 **Failures are spoken, not silent.** If any provider errors, the bot says a short apology in
 Lingala, ends the call, and the record is marked `provider_error` with the error.
@@ -140,36 +172,43 @@ age, transcript, answers per question, themes, interruptions, per-turn latency a
 
 ## Latency
 
-From the 9 measured turns of the sample call, against the Docker container on a laptop. Each turn
-runs from the caller going silent to the bot's first audio ([notes](docs/details.md#latency-notes)).
+Each turn runs from the caller going silent to the bot's first audio, measured by Pipecat's
+`UserBotLatencyObserver` against the Docker container on a laptop
+([notes](docs/details.md#latency-notes)). "Before" is the old sample call (9 turns); "now" is
+the 9 turns of the two latest voice calls on the current design: the interruption sample and a
+full call cut short when the ElevenLabs quota ran out.
 
-| Stage                                   | P50 (s) | P95 (s) |
-| --------------------------------------- | ------- | ------- |
-| Endpointing (VAD wait + turn detection) | 0.25    | 3.15    |
-| STT                                     | 0.32    | 0.43    |
-| LLM (to first speakable text)           | 2.12    | 2.37    |
-| TTS (to first audio)                    | 0.68    | 1.29    |
-| Other (pipeline, transport)             | 0.05    | 0.49    |
-| **Total**                               | 3.65    | 6.34    |
+| Stage                                   | Before P50 | Before P95 | Now P50 | Now P95 |
+| --------------------------------------- | ---------- | ---------- | ------- | ------- |
+| Endpointing (VAD wait + turn detection) | 0.25       | 3.15       | 0.21    | 0.54    |
+| STT                                     | 0.32       | 0.43       | 0.30    | 0.53    |
+| LLM (function call)                     | 2.12       | 2.37       | 0.83    | 0.95    |
+| TTS (to first audio)                    | 0.68       | 1.29       | 0.02    | 0.03    |
+| Other (pipeline, transport)             | 0.05       | 0.49       | 0.01    | 0.01    |
+| **Total**                               | 3.65       | 6.34       | 1.36    | **1.93** |
 
-The LLM dominates: each answer costs two GPT-4o requests (`record_answer`, then the next line).
-The endpointing P95 is Smart Turn waiting ~3 s on two finished Lingala answers.
+All in seconds. What moved it: one GPT-4o request per turn instead of two, cached audio for
+scripted lines, and a 0.8 s Smart Turn wait instead of 3 s. GPT-4o is now most of every turn.
+Nine turns is a small sample; `python -m harness.check_latency` checks any new record.
 
 ## Limitations
 
 - **Lingala quality is unmeasured here.** The STT figure is vendor-reported on clean read speech,
   and nobody has yet rated the v4 Turbo voice. Both are likely weaker than for French or English.
-- **The Lingala wording needs native review.** A non-native speaker drafted the questions and
-  lines in `lingala.yaml` (French glosses beside each).
-- **Smart Turn v3 waits too long on some Lingala turns.** It has not been tuned or tested with
-  native speakers.
-- **The per-turn language in the record is not reliable.** The realtime STT tagged all 10 user
-  turns in the sample `fr`, including Lingala ones.
+- **The Lingala wording needs native review.** A non-native speaker drafted every line in
+  `lingala.yaml`, follow-ups included (French glosses beside each).
+- **Follow-ups are generic.** One scripted follow-up per question fits any answer, so it is less
+  tailored than an LLM-written one; the trade was speed and reviewable wording.
+- **The 0.8 s turn wait can split a slow answer.** The bot then says "Matondi." mid-answer and the
+  caller talks over it. Smart Turn has not been tuned or tested with native speakers.
+- **STT is weak on short Lingala replies.** It labels every user turn `fr`, so the per-turn
+  `language` is unreliable, and one simulated "Ee" came back as "Iii" yet counted as consent.
+- **No full call on the current design yet.** The ElevenLabs quota ran out mid-run; the latency
+  figures come from 9 turns of two shorter calls.
 - **Any provider error ends the call.** There is no failover yet.
 - **Themes are LLM-generated** English labels from the answers, not coded by a researcher.
-- **The gating evals use text turns**, so they don't cover STT or interruptions; the sample call
-  covers speech once, with a synthetic voice. GPT-4o judges a GPT-4o bot, so the judge can share
-  the bot's blind spots.
+- **The callers are synthetic.** The voice evals use one ElevenLabs voice reading clean French
+  and Lingala; GPT-4o simulates and judges a GPT-4o bot, so it can share the bot's blind spots.
 - **Single process, local only.** Records are JSON files; there is no storage or PII redaction.
 
 More in [docs/details.md](docs/details.md): provider evidence, evaluation plan, Pipecat vs

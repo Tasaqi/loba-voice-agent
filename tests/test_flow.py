@@ -5,21 +5,23 @@ from types import SimpleNamespace
 import pytest
 
 from loba.config import DEFAULT_PROFILE, load_profile
-from loba.flow import Interview, after_age, after_answer, parse_age
+from loba.flow import Interview, after_age, after_answer, caller_words, parse_age
 
 PROFILE = load_profile(DEFAULT_PROFILE)
 
 
 @pytest.fixture
 def call():
-    return Interview(PROFILE), SimpleNamespace(state={})
+    context = [{"role": "user", "content": "a"}]
+    return Interview(PROFILE), SimpleNamespace(state={}, get_current_context=lambda: context)
 
 
 def says(node):
-    """The exact line a node tells the LLM to say, with no room to reword or skip it."""
-    task = node["task_messages"][0]["content"]
-    assert task.startswith('Say exactly this and nothing else: "')
-    return task.split('"')[1]
+    """The line a node speaks from code, word for word, before the LLM hears the reply."""
+    (action,) = node["pre_actions"]
+    assert action["type"] == "say"
+    assert node["respond_immediately"] is False  # no LLM request to speak it
+    return action["text"]
 
 
 def end_text(node):
@@ -73,7 +75,7 @@ async def test_full_interview_caps_follow_ups(call):
     node = None
     # The LLM asks for a follow-up after every answer; code must cap it.
     for _ in range(50):
-        _, node = await interview.record_answer({"answer": "a", "wants_follow_up": True}, fm)
+        _, node = await interview.record_answer({"wants_follow_up": True}, fm)
         asked.append(node["name"])
         if node["name"].startswith("end_"):
             break
@@ -81,12 +83,12 @@ async def test_full_interview_caps_follow_ups(call):
     assert end_text(node) == PROFILE.text.close
     assert fm.state["outcome"] == "completed"
     per_question = 1 + PROFILE.max_follow_ups
-    assert all(len(a) == per_question for a in fm.state["answers"].values())
+    assert all(a == ["a"] * per_question for a in fm.state["answers"].values())
     assert list(fm.state["answers"]) == [q.id for q in PROFILE.questions]
 
 
 async def test_scripted_lines_are_given_word_for_word(call):
-    """Every scripted line is given word for word: the LLM gets no freedom to drop one."""
+    """Every scripted line is spoken by code, word for word: the LLM can't reword or drop one."""
     interview, fm = call
     t = PROFILE.text
     assert says(interview.start()) == t.greeting_consent
@@ -97,7 +99,28 @@ async def test_scripted_lines_are_given_word_for_word(call):
     _, node = await interview.record_age({"age": 30}, fm)
     for q in PROFILE.questions:
         assert says(node) == f"{t.thanks} {q.text}"
-        _, node = await interview.record_answer({"answer": "a", "wants_follow_up": False}, fm)
+        _, node = await interview.record_answer({"wants_follow_up": False}, fm)
+
+
+async def test_follow_up_is_scripted(call):
+    interview, fm = call
+    await interview.record_age({"age": 30}, fm)
+    _, node = await interview.record_answer({"wants_follow_up": True}, fm)
+    assert node["name"] == "follow_up"
+    assert says(node) == PROFILE.questions[0].follow_up
+    # At the cap the LLM is not offered a follow-up it would write for nothing.
+    assert node["functions"][0].properties == {}
+
+
+def test_answer_is_the_callers_own_words():
+    context = [
+        {"role": "assistant", "content": "Matondi. Ozali na mitungisi?"},
+        {"role": "user", "content": "Ee, nabangaka fièvre."},  # a turn split in two
+        {"role": "user", "content": [{"type": "text", "text": "Mwana ya voisin azwaki fièvre."}]},
+        {"role": "assistant", "tool_calls": [{"id": "1"}]},  # the record_answer call itself
+        {"role": "tool", "content": "..."},
+    ]
+    assert caller_words(context) == "Ee, nabangaka fièvre. Mwana ya voisin azwaki fièvre."
 
 
 def test_rules():
