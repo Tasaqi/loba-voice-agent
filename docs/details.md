@@ -2,6 +2,8 @@
 
 Reference material behind the [README](../README.md).
 
+- [Requirements checklist](#requirements-checklist)
+- [Tests and evals](#tests-and-evals)
 - [Getting the keys](#getting-the-keys)
 - [Evals](#evals)
 - [The sample call](#the-sample-call)
@@ -14,6 +16,51 @@ Reference material behind the [README](../README.md).
 - [Pipecat vs LiveKit](#pipecat-vs-livekit)
 - [What I'd do next for production](#what-id-do-next-for-production)
 - [Repository layout](#repository-layout)
+
+## Requirements checklist
+
+| #  | Requirement                    | Where                                                                  | How to check                                                                                     |
+| -- | ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1  | Dockerized Pipecat agent       | [`Dockerfile`](../Dockerfile), [`docker-compose.yml`](../docker-compose.yml) | `docker compose up --build`                                                                      |
+| 2  | Local browser WebRTC           | SmallWebRTC and the runner's built-in client                           | http://localhost:7860/client                                                                     |
+| 3  | Lingala interview on vaccines  | [`config/lingala.yaml`](../config/lingala.yaml)                           | [Sample calls](../README.md#sample-call-output)                                                                    |
+| 4  | Greeting and verbal consent    | `consent` step in [`flow.py`](../src/loba/flow.py)                        | `test_no_consent_ends_politely`, [`decline.yaml`](../harness/scripts/decline.yaml)                  |
+| 5  | 18+ check                      | `age` step, `after_age` rule                                           | `test_under_18_screened_out`, [`underage.yaml`](../harness/scripts/underage.yaml)                   |
+| 6  | Open questions with follow-ups | Scripted follow-ups per kind of answer; the LLM picks one              | `test_follow_up_fits_the_answer`, [golden set](#tests-and-evals)                                 |
+| 7  | Warm close                     | `end_completed` step                                                   | Sample transcript                                                                                |
+| 8  | Lingala/French code-switching  | STT with Lingala primary, French secondary                             | [`code_switch.yaml`](../harness/scripts/code_switch.yaml)                                           |
+| 9  | Interruptions                  | Pipecat interruptions, 3 words to interrupt                            | [`interruption.yaml`](../harness/audio/interruption.yaml), [sample](../samples/interruption_call.json) |
+| 10 | Call record with transcript    | [`record.py`](../src/loba/record.py)                                      | [`samples/`](../samples/)                                                                           |
+| 11 | Extracted answers and themes   | Answers in the flow state, [`themes.py`](../src/loba/themes.py)           | `answers` and `themes` in the samples                                                            |
+| 12 | Latency measurements           | [`metrics.py`](../src/loba/metrics.py), per turn and per stage            | [Latency](../README.md#latency), `python -m harness.check_latency`                                           |
+| 13 | Run instructions               | [README](../README.md)                                                 | [Quick start](../README.md#run-it)                                                                      |
+| 14 | Design choices                 | [README](../README.md), full notes below                               | [Design choices](#design-choices)                                                                |
+| 15 | Sample call output             | [`samples/`](../samples/)                                                 | [Sample calls](../README.md#sample-call-output)                                                                    |
+| 16 | Tests or verification harness  | [`tests/`](../tests/), [`harness/`](../harness/)                             | [Tests and evals](#tests-and-evals)                                                              |
+| 17 | 3–5 minute video               | [`VIDEO.md`](../VIDEO.md)                                                 | Linked from the README                                                                                       |
+
+Beyond the brief: [list](#beyond-the-brief).
+
+## Tests and evals
+
+```sh
+uv run pytest                                   # unit tests: no keys needed, runs in CI
+uv run python -m harness.golden                 # golden set: OPENAI_API_KEY only, no bot
+uv run python -m loba.bot                       # then, in a second terminal, the evals:
+uv run --group evals python -m pipecat.evals run harness/scripts --logs-dir eval_logs
+uv run --group evals python -m pipecat.evals run harness/audio/interruption.yaml --audio --record-dir eval_logs
+uv run python -m harness.check_latency          # P50/P95 of the newest call, fails if P95 >= 2 s
+```
+
+- **Unit tests** check every rule in code, without audio or an LLM: consent, the 18+ screen,
+  retries, the follow-up cap, interruptions, the audio cache and provider errors.
+- **Golden set** ([`harness/golden.yaml`](../harness/golden.yaml)): 74 caller replies in Lingala,
+  French and both, each labelled with the function call the bot should make. Each is sent to
+  GPT-4o exactly as the bot sends it, after the earlier turns of a call. It scores 73–74 of 74
+  and has led to five fixes so far ([results](#golden-set)).
+- **Evals** run Pipecat's eval tool against the live bot, with text callers (decline, underage,
+  code-switch, a hesitant caller) and voice callers (interruptions, a full call)
+  ([scenarios and results](#evals)).
 
 ## Getting the keys
 
@@ -270,7 +317,7 @@ Things the brief did not ask for, each added because a real interview needs it:
   P95 is 2 s or more ([Latency](../README.md#latency)).
 - **Voice evals as well as unit tests**: scripted and simulated callers spoken by a second
   ElevenLabs voice call into the live bot, with a scripted barge-in test
-  ([Tests and evals](../README.md#tests-and-evals)).
+  ([Tests and evals](#tests-and-evals)).
 - **The LLM never writes what the bot says**: every line is scripted, with French glosses for
   native review. Consent, age and follow-up limits are enforced in code.
 - **The record keeps only what the caller heard**: an interrupted line is stored up to the
