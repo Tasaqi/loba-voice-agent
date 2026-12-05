@@ -5,6 +5,9 @@ Reference material behind the [README](../README.md).
 - [Getting the keys](#getting-the-keys)
 - [Evals](#evals)
 - [The sample call](#the-sample-call)
+- [Design choices](#design-choices)
+- [Beyond the brief](#beyond-the-brief)
+- [Limitations](#limitations)
 - [Provider choice](#provider-choice)
 - [Latency notes](#latency-notes)
 - [Evaluation plan](#evaluation-plan)
@@ -198,6 +201,113 @@ Two bugs came out of building it:
 - ElevenLabs Text-to-Dialogue, the streaming endpoint for v3/v4, sometimes ended a reply with no
   audio, mostly right after an interruption, and the call ended with an apology. The bot now uses
   the HTTP endpoint, one request per sentence; it has not failed since.
+
+## Design choices
+
+**Cascade, not speech-to-speech.** Speech-to-speech models are faster, but their Lingala support
+is limited or undocumented, and they hide the stages. A cascade lets each stage use the provider
+best at Lingala ([provider choice](#provider-choice)), lets code enforce the
+interview rules between turns, and makes per-stage latency measurable.
+
+**Pipecat Flows for the interview.** Each step (consent, age, each question, close) is a node with
+its own prompt and functions. The LLM fills in function arguments; [`flow.py`](../src/loba/flow.py)
+picks the next node with plain rules that are unit-tested. Consent, the 18+ screen, the age
+retry and the follow-up cap are decided in code, not by the LLM.
+
+**Every line is scripted, and the LLM can't speak.** The greeting, re-asks, questions,
+follow-ups, closes and the "please say that again" line come word for word from the profile, so
+a native speaker can review all of them. The LLM must answer every turn with a function call
+(`tool_choice="required"`): with the call's earlier turns in its context, GPT-4o otherwise
+sometimes wrote a follow-up of its own instead of picking one, which the bot would have spoken.
+A caller asking to hear the question again is `record_answer(repeat=true)`, an unclear consent
+is `record_consent(answer="unclear")`, and a turn STT could not transcribe is `ask_again`; code
+speaks each line. Code speaks each node's line before the LLM runs, so a turn costs one short GPT-4o
+request (the function call) instead of two. Each question has scripted follow-ups for different
+kinds of answer: a caller who trusts vaccines is asked for an example, one who doubts them what
+would help them trust; a worry is explored, "no worries" turns to the people around them. In that
+same function call the LLM picks the one that fits (by an English description), or none when the
+answer already says why or how in more than a sentence, and code asks it at most once. So the
+follow-up responds to the answer at no extra latency. LLM-written follow-ups were slower and sometimes wrong (French
+words, invented details, a leading "don't you think…"). The stored answer is the caller's transcribed words, not an LLM
+paraphrase.
+
+**Cached audio for scripted lines.** [`tts.py`](../src/loba/tts.py) saves each scripted sentence's
+audio and word timings in `tts_cache/` and replays it on later calls, so TTS adds ~0.02 s
+instead of ~0.7 s. Word timings are kept, so an interrupted line still records only the words
+the caller heard. LLM text is never cached.
+
+**Code-switching on one engine.** STT runs with Lingala as the primary language and French as a
+secondary one, so a French answer needs no second engine; the bot always replies in Lingala.
+
+**Turn-taking.** Silero VAD and Smart Turn v3 decide when the caller has finished. When Smart
+Turn judges a Lingala answer unfinished, it waits 0.8 s of silence before ending the turn (its
+default is 3 s; set in the profile). While the bot speaks, interrupting it takes three words, so
+backchannels like "ee" or "mm" don't cut it off. If the caller spoke but STT returned no text,
+the bot asks once, in Lingala, to repeat. A finished turn waits up to 1 s for the final Lingala
+transcript; it ends the moment the transcript arrives. If the caller talks over a question before
+hearing it, their words join the previous answer and the question is asked again.
+
+**GPT-4o, not a smaller model.** GPT-4.1-mini was tried for speed: no lower P95 in the call, and
+it misread Lingala (a "yes" recorded as "no", 16 read as 15).
+
+**One language profile.** Everything Lingala-specific (spoken text, questions, follow-ups,
+language codes, TTS model, limits) lives in [`config/lingala.yaml`](../config/lingala.yaml),
+validated by a strict Pydantic model. Adding Zulu is a new profile file plus
+`LOBA_PROFILE=config/zulu.yaml`; no code changes.
+
+**Failures are spoken, not silent.** If any provider errors, the bot says a short apology in
+Lingala, ends the call, and the record is marked `provider_error` with the error.
+
+**Typed call record.** [`record.py`](../src/loba/record.py) is a Pydantic schema: outcome, consent,
+age, transcript, answers per question, themes, interruptions, per-turn latency and P50/P95.
+
+## Beyond the brief
+
+Things the brief did not ask for, each added because a real interview needs it:
+
+- **Voice-to-voice P95 under 2 s** (from 6.34 s): one LLM request per turn, cached audio for
+  scripted lines, a shorter turn wait. Each turn is split by stage. A gate fails if a record's
+  P95 is 2 s or more ([Latency](../README.md#latency)).
+- **Voice evals as well as unit tests**: scripted and simulated callers spoken by a second
+  ElevenLabs voice call into the live bot, with a scripted barge-in test
+  ([Tests and evals](../README.md#tests-and-evals)).
+- **The LLM never writes what the bot says**: every line is scripted, with French glosses for
+  native review. Consent, age and follow-up limits are enforced in code.
+- **The record keeps only what the caller heard**: an interrupted line is stored up to the
+  word where it was cut off. A question the caller talked over is asked again.
+- **Failures are spoken**: a provider error gets a Lingala apology and a `provider_error` record.
+  Stopping Docker ends live calls first, so their records are still written.
+- **New language = new YAML file**: a strict Pydantic profile; Zulu needs no code changes.
+- **CI and pre-commit**: ruff and pytest on every push, no keys needed.
+- **Research notes**: Lingala provider benchmarks, an evaluation plan with native speakers,
+  Pipecat vs LiveKit, and production next steps (this page).
+
+Kept out on purpose, as the brief allows: SIP, cloud deployment, a custom web UI.
+
+## Limitations
+
+- **Lingala quality is unmeasured here.** The STT figure is vendor-reported on clean read speech,
+  and nobody has yet rated the v4 Turbo voice. Both are likely weaker than for French or English.
+- **The Lingala wording needs native review.** A non-native speaker drafted every line in
+  `lingala.yaml`, follow-ups included (French glosses beside each).
+- **Follow-ups are picked, not written.** Two per question cover the common kinds of answer, but
+  they can't name a detail the caller said, as an LLM-written one could; the trade was speed and
+  reviewable wording.
+- **The 0.8 s turn wait can split a slow answer.** The bot then starts the next question and the
+  caller talks over it. Code catches that (the question was cut off before it was heard): the
+  words join the previous answer and the question is asked again. Smart Turn has not been tuned
+  or tested with native speakers.
+- **STT is weak on short Lingala replies.** One simulated "Ee" came back as "Iii" and counted
+  as consent. The profile now lists the yes and no words and treats a lone sound as unclear, so
+  consent is asked again (not yet tested live). Its language detection labelled every turn `fr`,
+  so the record no longer stores a per-turn language.
+- **No full call on the current design yet.** The ElevenLabs quota ran out mid-run; the latency
+  figures come from 9 turns of two shorter calls.
+- **Any provider error ends the call.** There is no failover yet.
+- **Themes are LLM-generated** English labels from the answers, not coded by a researcher.
+- **The callers are synthetic.** The voice evals use one ElevenLabs voice reading clean French
+  and Lingala; GPT-4o simulates and judges a GPT-4o bot, so it can share the bot's blind spots.
+- **Single process, local only.** Records are JSON files; there is no storage or PII redaction.
 
 ## Provider choice
 
