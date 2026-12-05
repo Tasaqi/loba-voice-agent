@@ -53,6 +53,29 @@ line can be reviewed by a native speaker.
 | 16 | Lightweight tests or verification harness         | [`tests/`](tests/), [`harness/`](harness/)                                                           | `uv run pytest`; [evals](#tests-and-evals)                                                                                                                          |
 | 17 | 3–5 minute walkthrough video                     | [`VIDEO.md`](VIDEO.md)                                                                                | Full interview, an interruption and a code-switch                                                                                                                    |
 
+## Beyond the brief
+
+Things the brief did not ask for, each added because a real interview needs it:
+
+- **Voice-to-voice P95 under 2 s** (from 6.34 s): one LLM request per turn, cached audio for
+  scripted lines, a shorter turn wait. Each turn is split by stage. A gate fails if a record's
+  P95 is 2 s or more ([Latency](#latency)).
+- **Voice evals as well as unit tests**: scripted and simulated callers spoken by a second
+  ElevenLabs voice call into the live bot, with a scripted barge-in test
+  ([Tests and evals](#tests-and-evals)).
+- **The LLM never writes what the bot says**: every line is scripted, with French glosses for
+  native review. Consent, age and follow-up limits are enforced in code.
+- **The record keeps only what the caller heard**: an interrupted line is stored up to the
+  word where it was cut off. A question the caller talked over is asked again.
+- **Failures are spoken**: a provider error gets a Lingala apology and a `provider_error` record.
+  Stopping Docker ends live calls first, so their records are still written.
+- **New language = new YAML file**: a strict Pydantic profile; Zulu needs no code changes.
+- **CI and pre-commit**: ruff and pytest on every push, no keys needed.
+- **Research notes**: Lingala provider benchmarks, an evaluation plan with native speakers,
+  Pipecat vs LiveKit, and production next steps ([details](docs/details.md)).
+
+Kept out on purpose, as the brief allows: SIP, cloud deployment, a custom web UI.
+
 ## Quick start
 
 You need Docker, an [ElevenLabs](https://elevenlabs.io) API key with a voice ID, and an
