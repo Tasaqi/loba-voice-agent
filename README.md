@@ -130,9 +130,9 @@ A golden set, [`harness/golden.yaml`](harness/golden.yaml), checks the LLM's one
 should get (consent yes, no or re-ask; the age; the follow-up the answer needs). It sends each one
 as the bot's own GPT-4o request, with no bot or audio running, in a few seconds. It led to four
 fixes (a one-word source got no follow-up; "not now" was re-asked, not declined; detailed
-answers got follow-ups they didn't need; "ok" was re-asked, not taken as a yes). Eight runs since
-scored 55 to 57 of 57, consent and age right every time, with no short answer losing its
-follow-up; every miss was one of two detailed answers where either choice is defensible ([results](docs/details.md#golden-set)).
+answers got follow-ups they didn't need; "ok" was re-asked, not taken as a yes). Two borderline
+answers accept either follow-up choice; four runs since scored 56 or 57 of 57, consent and age
+right every time ([results](docs/details.md#golden-set)).
 
 ```sh
 uv run python -m loba.bot                                                              # terminal 1

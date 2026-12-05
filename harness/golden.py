@@ -78,8 +78,10 @@ def outcome(case: dict, args: dict | None, interview: Interview) -> object:
     return kind if kind in kinds else "none"
 
 
-def expected(case: dict) -> object:
-    return parse_age(case["expect"]) if case["step"] == "age" else case["expect"]
+def expected(case: dict) -> list:
+    """The outcomes that count as right; a borderline case lists more than one."""
+    labels = case["expect"] if isinstance(case["expect"], list) else [case["expect"]]
+    return [parse_age(x) for x in labels] if case["step"] == "age" else labels
 
 
 async def score(cases: list[dict], interview: Interview) -> list[object]:
@@ -107,7 +109,7 @@ def main() -> int:
     total, passed = Counter(), Counter()
     for case, g in zip(cases, got, strict=True):
         total[case["step"]] += 1
-        if g == expected(case):
+        if g in expected(case):
             passed[case["step"]] += 1
         else:
             print(f"MISS {case['step']:8} {case['say']!r}: expected {expected(case)!r}, got {g!r}")

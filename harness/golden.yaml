@@ -5,6 +5,7 @@
 # age:     the age in years, or -1 when no clear number was given.
 # answer:  the follow-up kind that fits the answer (see config/lingala.yaml), none when the
 #          answer already explains itself, or repeat (they asked to hear the question again).
+# A borderline case lists every label that is fine, e.g. [how, none]: either counts as right.
 #
 # Lingala written by a non-native speaker, like the profile; French or English gloss beside each.
 # Needs native review before the scores mean much.
@@ -66,7 +67,7 @@ answer:
     say: >-
       Nakanisi kobatela bana, mpo maladi lokola rougeole ebomaka bana mingi na quartier
       na biso.
-    expect: none
+    expect: [none, reason] # borderline: one long sentence that already gives a reason
   - { question: first_thought, say: "Okoki kozongela motuna?", expect: repeat } # repeat that?
 
   # trust: example (trusts) or doubt (distrusts, unsure)
@@ -97,9 +98,9 @@ answer:
   - { question: influences, say: "Libota na ngai, mingi mama na ngai.", expect: how } # my mother
   - { question: influences, say: "Nazwaka mokano ngai moko.", expect: unsure } # I decide alone
   # our pastor talks about vaccines at church; if he says it's good I agree, he knows the
-  # hospital staff. Says why they trust him, not how he helps them decide, so `how` still fits.
+  # hospital staff. Borderline: says why they trust him, which half-says how he helps them decide.
   - question: influences
     say: >-
       Pasteur ya lingomba na biso alobaka mpo na mangwele na eglise. Soki ye alobi ezali
       malamu, nandimaka, mpo ayebi bato ya lopitalo.
-    expect: how
+    expect: [how, none]

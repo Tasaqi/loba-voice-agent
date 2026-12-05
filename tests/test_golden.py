@@ -19,13 +19,16 @@ def test_every_step_has_cases():
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c['step']}:{c['say'][:30]}")
 def test_label_is_one_the_flow_can_produce(case):
     assert case["say"].strip()
-    match case["step"]:
-        case "consent":
-            assert case["expect"] in (True, False, "reask")
-        case "age":
-            assert isinstance(case["expect"], int)
-        case "answer":
-            assert case["expect"] in FOLLOW_UPS[case["question"]] | {"none", "repeat"}
+    labels = case["expect"] if isinstance(case["expect"], list) else [case["expect"]]
+    assert labels
+    for label in labels:
+        match case["step"]:
+            case "consent":
+                assert label in (True, False, "reask")
+            case "age":
+                assert isinstance(label, int)
+            case "answer":
+                assert label in FOLLOW_UPS[case["question"]] | {"none", "repeat"}
 
 
 def test_request_is_the_node_turn_with_its_function_only():
@@ -60,4 +63,9 @@ def test_outcome_reads_args_like_the_flow(case, args, result):
 
 
 def test_unclear_age_is_expected_as_no_age():
-    assert expected({"step": "age", "expect": -1}) is None
+    assert expected({"step": "age", "expect": -1}) == [None]
+
+
+def test_borderline_case_accepts_each_listed_label():
+    accepted = expected({"step": "answer", "expect": ["how", "none"]})
+    assert "how" in accepted and "none" in accepted and "unsure" not in accepted

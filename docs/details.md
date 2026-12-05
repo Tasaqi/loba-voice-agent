@@ -123,11 +123,14 @@ profile: 57, 56, 56 and 56 of 57.
 | Follow-up | 19    | 17                     | an extra follow-up on the pastor (3 runs) and measles (1 run) answers |
 
 No short answer lost its follow-up. The pastor answer, labelled `none`, got `how` under every
-wording, so it was relabelled `how` (it says why they trust him, not how he helps them decide).
-Four more runs: 56, 55, 55 and 56 of 57, and it got `none` in two of them. Over the eight runs
-it got `how` five times; the measles answer got an unneeded `reason` five times. Both are
-detailed answers on the line between "explains itself" and "worth one more question", where
-either choice is defensible, and they account for every miss in those eight runs.
+wording, so it was relabelled `how`; four more runs then gave it `none` twice. Over those eight
+runs it got `how` five times, and the measles answer an unneeded `reason` five times. Both
+are detailed answers on the line between "explains itself" and "worth one more question",
+where either choice is defensible. A case's `expect` can now list every label that is fine, and
+both list two: `[how, none]` and `[none, reason]`.
+
+Four runs with that: 57, 56, 57 and 56 of 57. The two misses were single runs: "Malamu." (good)
+got the question repeated instead of a follow-up, and the resolved Covid worry got `worry`.
 
 The labels were written by a non-native speaker and need native review, and each run gives each
 reply one sample, so a single miss can be noise. A live call's context also holds the earlier
