@@ -8,6 +8,7 @@ scenarios:
       - expect:
           - event: llm_response
             text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: "Te, nalingi te. Merci."
         expect:
           - event: function_call

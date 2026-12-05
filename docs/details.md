@@ -60,7 +60,8 @@ from Lola. The judge hears the bot through ElevenLabs STT
 ([`judge_audio.yaml`](../harness/judge_audio.yaml)). The eval tool caches each caller line, so a
 rerun pays only for new lines.
 
-**Results** (4 December 2026, current design): the four text scenarios passed 4/4.
+**Results** (4 December 2026, before the per-answer follow-ups and the talked-over re-ask of
+5 December; the rerun waits on ElevenLabs quota): the four text scenarios passed 4/4.
 `interruption` passed: the bot stopped both times, re-asked, and the record logged both
 interruptions ([`samples/interruption_call.json`](../samples/interruption_call.json), P95
 1.88 s). `sample_call` reached the second question with P95 1.78 s before the ElevenLabs quota
@@ -71,7 +72,10 @@ The evals caught real bugs on the way: the LLM once skipped a question after "th
 ask", once asked a leading follow-up ("don't you think…"), and wrote follow-ups with French
 words. All three are gone now that every line is scripted.
 
-Interruptions and speech are covered only by the voice scenarios; the text scenarios test the
+The text caller replies the moment the bot's text arrives, before its audio starts, so each
+scripted turn waits for `bot_stopped_speaking`, as a caller who listens would; otherwise every
+reply talks over the line it answers. Interruptions and speech are covered only by the voice
+scenarios; the text scenarios test the
 interview logic and the language rule.
 
 ## The sample call

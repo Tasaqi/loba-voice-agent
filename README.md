@@ -121,8 +121,9 @@ The evals run Pipecat's eval tool against the live bot (keys needed). Two kinds:
 | [`harness/audio/`](harness/audio/)     | Spoken by an ElevenLabs male voice, distinct from the bot's Lola | `interruption` (scripted barge-ins), `sample_call` (full simulated call, 2 s latency gate) |
 
 Scripted Lingala lines are checked by their exact text, since GPT-4o as a judge misreads correct
-Lingala; only free-form behaviour is judged by the LLM. The text evals passed 4/4 on the current
-design; `interruption` passed with both barge-ins logged. [Scenarios and results](docs/details.md#evals).
+Lingala; only free-form behaviour is judged by the LLM. The text evals passed 4/4 and
+`interruption` passed with both barge-ins logged, before the per-answer follow-ups and the
+talked-over re-ask; the rerun waits on ElevenLabs quota. [Scenarios and results](docs/details.md#evals).
 
 ```sh
 uv run python -m loba.bot                                                              # terminal 1

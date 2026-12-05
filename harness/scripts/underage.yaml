@@ -8,6 +8,7 @@ scenarios:
       - expect:
           - event: llm_response
             text_contains: "Olingi kosala ankete oyo?" # the scripted greeting's consent question
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: "Ee, nandimi."
         expect:
           - event: function_call
@@ -19,6 +20,7 @@ scenarios:
             text_contains: "Ozali na mibu boni?" # the scripted age question
           - event: flow_node
             text_matches: ["^age$"]
+          - event: bot_stopped_speaking # a caller who listens waits for the line to end
       - user: "Nazali na mibu zomi na motoba."
         expect:
           - event: function_call

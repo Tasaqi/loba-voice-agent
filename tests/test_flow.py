@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from loba.config import DEFAULT_PROFILE, load_profile
-from loba.flow import Interview, after_age, after_answer, caller_words, parse_age
+from loba.flow import Interview, after_age, after_answer, caller_words, cut_off, parse_age
 
 PROFILE = load_profile(DEFAULT_PROFILE)
 
@@ -140,11 +140,17 @@ async def test_question_talked_over_is_asked_again(call):
     _, node = await interview.record_answer({"follow_up": "none"}, fm)
     assert says(node) == line
     assert fm.state["answers"] == {PROFILE.questions[0].id: ["a", "b"]}
-    # The "please repeat" line is no cut-off question: the reply is the answer.
-    context[0]["content"] = PROFILE.text.unheard
+    # Talked over again: asked only once, so the reply now counts as the answer.
     _, node = await interview.record_answer({"follow_up": "none"}, fm)
     assert node["name"] == q2.id
     assert fm.state["answers"][q1.id] == ["b"]
+
+
+def test_please_repeat_line_is_no_cut_off_question():
+    line = f"{PROFILE.text.thanks} {PROFILE.questions[1].text}"
+    assert cut_off([{"role": "assistant", "content": PROFILE.text.thanks}], line)
+    assert not cut_off([{"role": "assistant", "content": PROFILE.text.unheard}], line)
+    assert not cut_off([{"role": "assistant", "content": line}], line)
 
 
 def test_answer_is_the_callers_own_words():

@@ -200,9 +200,12 @@ class Interview:
         i = fm.state["q_index"]
         context = fm.get_current_context()
         said = caller_words(context)
-        if fm.state["follow_ups"] == 0 and cut_off(context, self._question_line(i)):
+        unheard = fm.state["follow_ups"] == 0 and cut_off(context, self._question_line(i))
+        if unheard and fm.state.get("reasked") != i:
             # A split answer: the caller kept talking over the next question, so it went
-            # unheard. Their words finish the previous answer, and the question is asked again.
+            # unheard. Their words finish the previous answer, and the question is asked again,
+            # once: a caller who talks over it again is taken to be answering.
+            fm.state["reasked"] = i
             if fm.state["answers"]:
                 list(fm.state["answers"].values())[-1].append(said)
             return None, self._question_node(i)
