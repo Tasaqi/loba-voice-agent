@@ -128,7 +128,7 @@ questions:
       lingomba, to basango?
     follow_ups:
       how:
-        when: They name a person or a source.
+        when: They name a person or a source but not how it helps them decide.
         # Comment cette personne ou cette chose vous aide-t-elle à décider ?
         text: Ndenge nini moto to likambo yango esalisaka yo kozwa mokano?
       unsure:
