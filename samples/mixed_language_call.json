@@ -1,0 +1,204 @@
+{
+  "call_id": "6efad4f8bf31",
+  "profile": "Lingala",
+  "started_at": "2026-12-04T22:20:07.238081Z",
+  "ended_at": "2026-12-04T22:22:30.838305Z",
+  "outcome": "completed",
+  "error": null,
+  "consent": true,
+  "age": 41,
+  "transcript": [
+    {
+      "role": "bot",
+      "text": "Mbote! Nkombo na ngai Lola. Nazali kosala ankete mokuse mpo na koyeba makanisi ya bato na ntina ya mangwele. Ekozwa pene na miniti mitano. Biyano na yo ekobombama na sekele, mpe okoki kotika ntango nyonso. Olingi kosala ankete oyo?",
+      "language": null,
+      "t": 19.4
+    },
+    {
+      "role": "user",
+      "text": "I.",
+      "language": "fr",
+      "t": 24.53
+    },
+    {
+      "role": "bot",
+      "text": "Bolimbisi, nayoki malamu te. Olingi kosala ankete oyo? Yebisa ngai ee to te.",
+      "language": null,
+      "t": 31.93
+    },
+    {
+      "role": "user",
+      "text": "E.",
+      "language": "fr",
+      "t": 37.77
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ozali na mibu boni?",
+      "language": null,
+      "t": 41.23
+    },
+    {
+      "role": "user",
+      "text": "J'ai 41 ans.",
+      "language": "fr",
+      "t": 44.92
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?",
+      "language": null,
+      "t": 51.29
+    },
+    {
+      "role": "user",
+      "text": "Mangwele. Na kanisi lolenge ekoki kosalisa na kokima maladi. C'est important pour la santé, mais toujours, il y a des soucis.",
+      "language": "fr",
+      "t": 67.24
+    },
+    {
+      "role": "bot",
+      "text": "Okoki koyebisa ngai mingi? Mpo na nini likanisi yango eyaka liboso?",
+      "language": null,
+      "t": 72.42
+    },
+    {
+      "role": "user",
+      "text": "Na lopitalo e paï na biso.",
+      "language": "fr",
+      "t": 79.95
+    },
+    {
+      "role": "user",
+      "text": "Bangobala kisa biso.",
+      "language": "fr",
+      "t": 81.98
+    },
+    {
+      "role": "bot",
+      "text": "Matondi.",
+      "language": null,
+      "t": 82.97
+    },
+    {
+      "role": "user",
+      "text": "Kemangwele ezalaka na biloko yantina mpo. Nakobaté lan zoto malamum. Entre temps... Mama nabiso ase pelaka. Tekoyoka makambo ya efe sekondaire oyo eko ki kozala.",
+      "language": "fr",
+      "t": 96.08
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Ozali na mitungisi to mituna na ntina ya mangwele?",
+      "language": null,
+      "t": 100.46
+    },
+    {
+      "role": "user",
+      "text": "Et toujours na kokanisan da kisa ya mwana ya moninga oyo azalaki na fievre après mangwele. Les effets secondaires peuvent être inquiétants, surtout pour famille.",
+      "language": "fr",
+      "t": 116.15
+    },
+    {
+      "role": "bot",
+      "text": "Matondi. Nani to nini esalisaka yo kozwa mokano ya kozwa mangwele to te: libota, monganga, lingomba, to basango?",
+      "language": null,
+      "t": 126.44
+    },
+    {
+      "role": "user",
+      "text": "Papa nangai mpe mwasi nangai bazali nangambo ya libota.",
+      "language": "fr",
+      "t": 135.14
+    },
+    {
+      "role": "bot",
+      "text": "Matondi mingi mpo na biyano na yo! Makanisi na yo ezali na ntina mingi. Tikala malamu!",
+      "language": null,
+      "t": 141.91
+    }
+  ],
+  "answers": {
+    "first_thought": [
+      "Mangwele. Na kanisi lolenge ekoki kosalisa na kokima maladi. C'est important pour la santé, mais toujours, il y a des soucis.",
+      "Na lopitalo e paï na biso. Bangobala kisa biso."
+    ],
+    "trust": [
+      "Kemangwele ezalaka na biloko yantina mpo. Nakobaté lan zoto malamum. Entre temps... Mama nabiso ase pelaka. Tekoyoka makambo ya efe sekondaire oyo eko ki kozala."
+    ],
+    "concerns": [
+      "Et toujours na kokanisan da kisa ya mwana ya moninga oyo azalaki na fievre après mangwele. Les effets secondaires peuvent être inquiétants, surtout pour famille."
+    ],
+    "influences": [
+      "Papa nangai mpe mwasi nangai bazali nangambo ya libota."
+    ]
+  },
+  "themes": [
+    "importance of vaccines",
+    "trust issues",
+    "fear of side effects",
+    "family influence"
+  ],
+  "interruptions": [
+    82.97
+  ],
+  "latency": [
+    {
+      "endpointing": 0.214,
+      "stt": 0.306,
+      "llm": 0.859,
+      "tts": 0.017,
+      "other": 0.009,
+      "total": 1.405
+    },
+    {
+      "endpointing": 0.219,
+      "stt": 0.309,
+      "llm": 0.861,
+      "tts": 0.013,
+      "other": 0.007,
+      "total": 1.408
+    },
+    {
+      "endpointing": 0.216,
+      "stt": 0.35,
+      "llm": 0.817,
+      "tts": 0.019,
+      "other": 0.009,
+      "total": 1.411
+    },
+    {
+      "endpointing": 0.216,
+      "stt": 0.3,
+      "llm": 0.856,
+      "tts": 0.02,
+      "other": 0.011,
+      "total": 1.403
+    }
+  ],
+  "latency_summary": {
+    "endpointing": {
+      "p50": 0.216,
+      "p95": 0.219
+    },
+    "stt": {
+      "p50": 0.307,
+      "p95": 0.344
+    },
+    "llm": {
+      "p50": 0.857,
+      "p95": 0.861
+    },
+    "tts": {
+      "p50": 0.018,
+      "p95": 0.02
+    },
+    "other": {
+      "p50": 0.009,
+      "p95": 0.011
+    },
+    "total": {
+      "p50": 1.406,
+      "p95": 1.411
+    }
+  }
+}

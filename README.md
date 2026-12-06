@@ -75,6 +75,30 @@ A full call by a simulated caller ([full record](samples/sample_call.json)), tri
 
 This call was recorded before the latency work; see [Latency](#latency) for the current figures.
 
+A second call on the current design, a caller mixing Lingala and French
+([full record](samples/mixed_language_call.json)), trimmed:
+
+```json
+{
+  "outcome": "completed",
+  "consent": true,
+  "age": 41,
+  "transcript": [
+    { "role": "user", "text": "J'ai 41 ans." },
+    { "role": "bot",  "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?" },
+    { "role": "user", "text": "Mangwele. Na kanisi lolenge ekoki kosalisa na kokima maladi. C'est important pour la santé, mais toujours, il y a des soucis." },
+    { "role": "bot",  "text": "Okoki koyebisa ngai mingi? Mpo na nini likanisi yango eyaka liboso?" },
+    "…"
+  ],
+  "themes": ["importance of vaccines", "trust issues", "fear of side effects", "family influence"],
+  "interruptions": [82.97],
+  "latency_summary": { "total": { "p50": 1.406, "p95": 1.411 } }
+}
+```
+
+The caller answers in French and the bot stays in Lingala. Latency was recorded for 4 of the
+bot's 8 replies.
+
 ## Latency
 
 Seconds from the caller going silent to the bot's first audio, measured on a laptop. "Before" is
