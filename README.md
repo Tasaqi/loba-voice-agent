@@ -75,7 +75,7 @@ A full call by a simulated caller ([full record](samples/sample_call.json)), tri
 
 This call was recorded before the latency work; see [Latency](#latency) for the current figures.
 
-A second call on the current design, a caller mixing Lingala and French
+A second call, a caller mixing Lingala and French
 ([full record](samples/mixed_language_call.json)), trimmed:
 
 ```json
@@ -96,13 +96,14 @@ A second call on the current design, a caller mixing Lingala and French
 }
 ```
 
-The caller answers in French and the bot stays in Lingala. Latency was recorded for 4 of the
-bot's 8 replies.
+The caller answers in French and the bot stays in Lingala. This call ran before the last fixes:
+its build dropped the latency of turns opened by a late transcript, so only 4 of the bot's 8
+replies are measured.
 
 ## Latency
 
 Seconds from the caller going silent to the bot's first audio, measured on a laptop. "Before" is
-the sample call above; "now" is 9 turns from two calls on the current design.
+the first sample call above; "now" is 9 turns from two calls on the current design.
 
 | Stage                | Before P95 | Now P50 | Now P95  |
 | -------------------- | ---------- | ------- | -------- |
