@@ -7,7 +7,7 @@ five-minute interview about vaccines: consent, an 18+ check, four open questions
 follow-up, and a warm close. It understands French, handles interruptions, and saves a record of
 every call.
 
-**Walkthrough video:** _link added after recording, see [VIDEO.md](VIDEO.md)_
+**Walkthrough video:** [watch on Google Drive](https://drive.google.com/file/d/1Ezs81lvRPUA6w6V6TphnhNGyiEMMRF4E/view?usp=sharing)
 
 ## Run it
 
