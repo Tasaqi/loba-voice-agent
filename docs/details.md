@@ -37,7 +37,7 @@ Reference material behind the [README](../README.md).
 | 14 | Design choices                 | [README](../README.md), full notes below                               | [Design choices](#design-choices)                                                                |
 | 15 | Sample call output             | [`samples/`](../samples/)                                                 | [Sample calls](../README.md#sample-call-output)                                                                    |
 | 16 | Tests or verification harness  | [`tests/`](../tests/), [`harness/`](../harness/)                             | [Tests and evals](#tests-and-evals)                                                              |
-| 17 | 3–5 minute video               | [`VIDEO.md`](../VIDEO.md)                                                 | Linked from the README                                                                                       |
+| 17 | 3–5 minute video               | [walkthrough video](https://drive.google.com/file/d/1Ezs81lvRPUA6w6V6TphnhNGyiEMMRF4E/view?usp=sharing)| Linked from the README                                                                                       |
 
 Beyond the brief: [list](#beyond-the-brief).
 

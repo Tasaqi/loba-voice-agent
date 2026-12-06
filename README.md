@@ -7,7 +7,7 @@ five-minute interview about vaccines: consent, an 18+ check, four open questions
 follow-up, and a warm close. It understands French, handles interruptions, and saves a record of
 every call.
 
-**Walkthrough video:** _link added after recording, see [VIDEO.md](VIDEO.md)_
+**Walkthrough video:** [watch on Google Drive](https://drive.google.com/file/d/1Ezs81lvRPUA6w6V6TphnhNGyiEMMRF4E/view?usp=sharing)
 
 ## Run it
 
@@ -75,10 +75,35 @@ A full call by a simulated caller ([full record](samples/sample_call.json)), tri
 
 This call was recorded before the latency work; see [Latency](#latency) for the current figures.
 
+A second call, a caller mixing Lingala and French
+([full record](samples/mixed_language_call.json)), trimmed:
+
+```json
+{
+  "outcome": "completed",
+  "consent": true,
+  "age": 41,
+  "transcript": [
+    { "role": "user", "text": "J'ai 41 ans." },
+    { "role": "bot",  "text": "Matondi. Ntango okanisi mangwele, likanisi nini eyaka liboso na motó na yo?" },
+    { "role": "user", "text": "Mangwele. Na kanisi lolenge ekoki kosalisa na kokima maladi. C'est important pour la santé, mais toujours, il y a des soucis." },
+    { "role": "bot",  "text": "Okoki koyebisa ngai mingi? Mpo na nini likanisi yango eyaka liboso?" },
+    "…"
+  ],
+  "themes": ["importance of vaccines", "trust issues", "fear of side effects", "family influence"],
+  "interruptions": [82.97],
+  "latency_summary": { "total": { "p50": 1.406, "p95": 1.411 } }
+}
+```
+
+The caller answers in French and the bot stays in Lingala. This call ran before the last fixes:
+its build dropped the latency of turns opened by a late transcript, so only 4 of the bot's 8
+replies are measured.
+
 ## Latency
 
 Seconds from the caller going silent to the bot's first audio, measured on a laptop. "Before" is
-the sample call above; "now" is 9 turns from two calls on the current design.
+the first sample call above; "now" is 9 turns from two calls on the current design.
 
 | Stage                | Before P95 | Now P50 | Now P95  |
 | -------------------- | ---------- | ------- | -------- |
